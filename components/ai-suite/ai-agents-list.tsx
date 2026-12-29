@@ -29,6 +29,7 @@ import { ScrollArea } from "@/components/ui/scroll-area" // Import ScrollArea
 import { DataSourceSelector } from "@/components/asset-intelligence/data-source-selector"
 import { DataStreamSelector } from "@/components/ai-suite/data-stream-selector"
 import { saveToLearningLayer } from "@/app/actions/learning-layer-actions"
+import { useLearningLayerSettings } from "@/lib/hooks/use-learning-layer-settings"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 import { AgentExecutionReport } from "./agent-execution-report"
@@ -49,22 +50,22 @@ const formatToolName = (tool: any): string => {
   }
 
   if (typeof tool === "string") {
-    return tool.replace(/_/g, " ").replace(/\b\w/g, (char) => char.toUpperCase())
+    return tool.replace(/_/g, " ").replace(/\b\w/g, (char: string) => char.toUpperCase())
   }
 
   // Handle objects with name property
   if (tool.name && typeof tool.name === "string") {
-    return tool.name.replace(/_/g, " ").replace(/\b\w/g, (char) => char.toUpperCase())
+    return tool.name.replace(/_/g, " ").replace(/\b\w/g, (char: string) => char.toUpperCase())
   }
 
   // Handle objects with type property
   if (tool.type && typeof tool.type === "string") {
-    return tool.type.replace(/_/g, " ").replace(/\b\w/g, (char) => char.toUpperCase())
+    return tool.type.replace(/_/g, " ").replace(/\b\w/g, (char: string) => char.toUpperCase())
   }
 
   // Handle objects with function.name
   if (tool.function?.name && typeof tool.function.name === "string") {
-    return tool.function.name.replace(/_/g, " ").replace(/\b\w/g, (char) => char.toUpperCase())
+    return tool.function.name.replace(/_/g, " ").replace(/\b\w/g, (char: string) => char.toUpperCase())
   }
 
   // Fallback for objects without recognizable properties
@@ -87,6 +88,7 @@ export function AIAgentsList({ agents, user, aiModels, initialAssets = [] }: AIA
   const [includeLearningData, setIncludeLearningData] = useState(false)
   const [selectedDataStreams, setSelectedDataStreams] = useState<string[]>([])
   const [saveToLearning, setSaveToLearning] = useState(false)
+  const { settings: learningSettings } = useLearningLayerSettings()
 
   const getDefaultModelId = () => {
     if (!aiModels || aiModels.length === 0) return ""
@@ -312,7 +314,7 @@ export function AIAgentsList({ agents, user, aiModels, initialAssets = [] }: AIA
       if (result.success) {
         setExecutionResult(result.data)
 
-        if (saveToLearning && result.data) {
+        if ((saveToLearning || learningSettings.autoSave) && result.data) {
           const learningResult = await saveToLearningLayer({
             name: `Agent Execution: ${selectedAgent.name}`,
             description: `Execution of agent ${selectedAgent.name} with prompt: ${executionPrompt.substring(0, 100)}...`,
@@ -339,7 +341,12 @@ export function AIAgentsList({ agents, user, aiModels, initialAssets = [] }: AIA
             tags: ["agent", selectedAgent.name, ...selectedTables, ...selectedEndpoints],
           })
 
-          if (learningResult.success) {
+          if (learningResult.skipped) {
+            toast({
+              title: "Not saved to Learning Layer",
+              description: learningResult.reason,
+            })
+          } else if (learningResult.success) {
             toast({
               title: "Saved to Learning Layer",
               description: "This execution has been saved for future AI optimization.",

@@ -1,4 +1,6 @@
 export type ScenarioId = "clean" | "tamper" | "rogue"
+export type WorkOrderScenarioId = "verified" | "violation" | "disputed"
+export type DemoKind = "procurement" | "work-order"
 
 /**
  * How honest each step is about what it runs on:
@@ -9,7 +11,18 @@ export type ScenarioId = "clean" | "tamper" | "rogue"
 export type Provenance = "live" | "standin" | "simulated" | "aethernet"
 export type EngineId = "standin" | "aethernet"
 
-export type ActorId = "buyer" | "supplier" | "gateway" | "kvs" | "quas" | "iot" | "canton" | "platform"
+export type ActorId =
+  | "buyer"
+  | "supplier"
+  | "gateway"
+  | "kvs"
+  | "quas"
+  | "iot"
+  | "canton"
+  | "platform"
+  | "client"
+  | "worker"
+  | "verifier"
 export type Tier = 1 | 2 | 3 | 4
 export type StepStatus = "ok" | "rejected" | "info"
 
@@ -33,6 +46,14 @@ export interface AgentMessage {
   fallback?: boolean
 }
 
+export interface StepDocument {
+  id: string
+  label: string
+  text: string
+  /** Substrings of `text` to highlight, such as identifiers the checks found. */
+  flagged?: string[]
+}
+
 export interface DemoStep {
   id: string
   seq: number
@@ -46,12 +67,15 @@ export interface DemoStep {
   message?: AgentMessage
   facts?: StepFact[]
   checks?: StepCheck[]
+  documents?: StepDocument[]
   digest: string
 }
 
 export interface DemoResult {
-  scenario: ScenarioId
-  outcome: "settled" | "blocked"
+  scenario: ScenarioId | WorkOrderScenarioId
+  outcome: "settled" | "blocked" | "held"
+  /** Weakest-link agreement across the QA panel, 0 to 100. Work orders only. */
+  confidence?: number
   headline: string
   blockedBy: string | null
   amountUsd: number
@@ -66,6 +90,21 @@ export type DemoEvent =
   | { type: "step"; step: DemoStep }
   | { type: "done"; result: DemoResult }
   | { type: "error"; message: string }
+
+export const WORK_ORDER_SCENARIOS: Record<WorkOrderScenarioId, { label: string; summary: string }> = {
+  verified: {
+    label: "Verified delivery",
+    summary: "The worker agent de-identifies claim notes, four independent verifiers cite the regulation, confidence clears the bar and escrow releases.",
+  },
+  violation: {
+    label: "Identifier leak",
+    summary: "The delivered batch still contains identifiers. The deterministic gate and the verifiers catch it, and the client is refunded.",
+  },
+  disputed: {
+    label: "Verifier disagreement",
+    summary: "A borderline record splits the panel. Confidence falls below the mandate minimum, so funds are held for human review.",
+  },
+}
 
 export const SCENARIOS: Record<ScenarioId, { label: string; summary: string }> = {
   clean: {

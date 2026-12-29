@@ -30,7 +30,7 @@ const feedbackReportSchema = z.object({
     .string()
     .min(10, "Description must be at least 10 characters")
     .max(2000, "Description must be less than 2000 characters"),
-  priority: z.enum(["low", "medium", "high", "critical"]).default("medium"),
+  priority: z.enum(["low", "medium", "high", "critical"]),
   tags: z.array(z.string()).optional(),
   pageUrl: z.string().optional(),
   userAgent: z.string().optional(),

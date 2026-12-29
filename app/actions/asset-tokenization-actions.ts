@@ -126,8 +126,8 @@ export async function tokenizeAsset(formData: z.infer<typeof tokenizeAssetSchema
     tx.setGasBudget(50_000_000)
 
     // Dry run for testing (in production, use actual wallet signing)
-    const dryRunResult = await suiClient.dryRunTransaction({
-      transaction: tx.serialize(),
+    const dryRunResult = await suiClient.dryRunTransactionBlock({
+      transactionBlock: await tx.build({ client: suiClient }),
     })
 
     if (dryRunResult.effects.status.status !== "success") {
@@ -142,7 +142,7 @@ export async function tokenizeAsset(formData: z.infer<typeof tokenizeAssetSchema
     const nftObject = createdObjects.find((obj) => obj.owner && typeof obj.owner === "object")
 
     const nftObjectId = nftObject?.reference?.objectId || `0x${Date.now().toString(16).padStart(64, "0")}`
-    const txDigest = dryRunResult.digest
+    const txDigest = dryRunResult.effects.transactionDigest
 
     // Save tokenization record to database
     const { data: tokenRecord, error: tokenError } = await supabase
@@ -336,8 +336,8 @@ export async function fractionalizeAsset(params: {
 
     tx.setGasBudget(30_000_000)
 
-    const dryRunResult = await suiClient.dryRunTransaction({
-      transaction: tx.serialize(),
+    const dryRunResult = await suiClient.dryRunTransactionBlock({
+      transactionBlock: await tx.build({ client: suiClient }),
     })
 
     if (dryRunResult.effects.status.status !== "success") {
@@ -452,8 +452,8 @@ export async function purchaseFractions(formData: z.infer<typeof purchaseFractio
 
     tx.setGasBudget(25_000_000)
 
-    const dryRunResult = await suiClient.dryRunTransaction({
-      transaction: tx.serialize(),
+    const dryRunResult = await suiClient.dryRunTransactionBlock({
+      transactionBlock: await tx.build({ client: suiClient }),
     })
 
     if (dryRunResult.effects.status.status !== "success") {
@@ -472,7 +472,7 @@ export async function purchaseFractions(formData: z.infer<typeof purchaseFractio
         fraction_count: validated.fractionCount,
         ownership_percentage: (validated.fractionCount / pool.total_fractions) * 100,
         purchase_price: totalCost,
-        tx_hash: dryRunResult.digest,
+        tx_hash: dryRunResult.effects.transactionDigest,
       })
       .select()
       .single()
@@ -655,8 +655,8 @@ export async function updateAssetTokenMetadata(formData: z.infer<typeof updateTo
 
     tx.setGasBudget(20_000_000)
 
-    const dryRunResult = await suiClient.dryRunTransaction({
-      transaction: tx.serialize(),
+    const dryRunResult = await suiClient.dryRunTransactionBlock({
+      transactionBlock: await tx.build({ client: suiClient }),
     })
 
     if (dryRunResult.effects.status.status !== "success") {

@@ -1,8 +1,8 @@
 "use client"
 
 import { motion } from "framer-motion"
-import { Bot, Check, CircleSlash, Cpu, Database, Globe, Landmark, Radio, ShieldCheck, X } from "lucide-react"
-import type { ComponentType } from "react"
+import { Bot, Check, CircleSlash, Cpu, Database, Globe, Landmark, Radio, ScanSearch, ShieldCheck, X } from "lucide-react"
+import { Fragment, type ComponentType } from "react"
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
 import type { ActorId, DemoStep, Provenance, Tier } from "@/lib/aethernet-demo/types"
@@ -16,6 +16,30 @@ const ACTOR: Record<ActorId, { label: string; icon: ComponentType<{ className?: 
   iot: { label: "Cargo sensor", icon: Radio },
   canton: { label: "Canton ledger", icon: Landmark },
   platform: { label: "Kronova platform", icon: Cpu },
+  client: { label: "Northwind client agent", icon: Bot },
+  worker: { label: "Cobalt worker agent", icon: Bot },
+  verifier: { label: "Independent QA verifiers", icon: ScanSearch },
+}
+
+const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+
+function Highlighted({ text, flagged }: { text: string; flagged?: string[] }) {
+  if (!flagged || flagged.length === 0) return <>{text}</>
+  const terms = [...new Set(flagged)].sort((a, b) => b.length - a.length).map(escapeRegExp)
+  const parts = text.split(new RegExp(`(${terms.join("|")})`, "gi"))
+  return (
+    <>
+      {parts.map((part, index) =>
+        index % 2 === 1 ? (
+          <mark key={index} className="rounded bg-destructive/20 px-0.5 font-medium text-destructive">
+            {part}
+          </mark>
+        ) : (
+          <Fragment key={index}>{part}</Fragment>
+        ),
+      )}
+    </>
+  )
 }
 
 const ENCLAVE_ACTOR: Partial<Record<ActorId, string>> = {
@@ -98,6 +122,19 @@ export function StepCard({ step }: { step: DemoStep }) {
             </figcaption>
             <blockquote className="text-sm leading-relaxed text-foreground">{step.message.text}</blockquote>
           </figure>
+        )}
+
+        {step.documents && step.documents.length > 0 && (
+          <ul className="space-y-2">
+            {step.documents.map((document) => (
+              <li key={document.id} className="rounded-md border border-border bg-muted/40 p-3">
+                <p className="mb-1 font-mono text-[11px] text-muted-foreground">{document.label}</p>
+                <p className="text-sm leading-relaxed text-foreground">
+                  <Highlighted text={document.text} flagged={document.flagged} />
+                </p>
+              </li>
+            ))}
+          </ul>
         )}
 
         {step.facts && step.facts.length > 0 && (

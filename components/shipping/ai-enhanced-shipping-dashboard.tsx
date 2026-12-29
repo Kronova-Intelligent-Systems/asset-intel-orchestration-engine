@@ -359,7 +359,7 @@ export function AIEnhancedShippingDashboard() {
           <SmartPackageRecommendation availablePackages={packagesData.filter((pkg) => pkg.status === "available")} />
         </TabsContent>
         <TabsContent value="predictive" className="space-y-4">
-          <PredictiveAnalytics />
+          <PredictiveAnalytics shippingData={shippingData} analyticsData={analyticsData} />
         </TabsContent>
         <TabsContent value="route-optimization" className="space-y-4">
           <RouteOptimization />

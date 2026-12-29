@@ -33,6 +33,31 @@ export const AVAILABLE_AI_TOOLS: AITool[] = [
     requiresAuth: true,
   },
   {
+    name: "search_crm_contacts",
+    description: "Search your CRM contacts by name, email, company, status or tag",
+    category: "data",
+    icon: "users",
+    parameters: {
+      query: { type: "string" },
+      company: { type: "string" },
+      status: { type: "string" },
+      limit: { type: "number", default: 10 },
+    },
+    requiresAuth: true,
+  },
+  {
+    name: "get_crm_deals",
+    description: "List your CRM deals with total and probability-weighted pipeline value",
+    category: "data",
+    icon: "briefcase",
+    parameters: {
+      stage: { type: "string" },
+      min_amount: { type: "number" },
+      limit: { type: "number", default: 20 },
+    },
+    requiresAuth: true,
+  },
+  {
     name: "analyze_data",
     description: "Analyze data from various sources with statistical methods",
     category: "analysis",

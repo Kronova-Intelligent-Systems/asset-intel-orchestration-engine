@@ -2,6 +2,7 @@
 
 import { createServerSupabaseClient } from "@/lib/supabase/server"
 import { z } from "zod"
+import { recordTaskRoi } from "@/lib/roi/record-task-roi"
 
 const logAgentRunSchema = z.object({
   agentId: z.string(),
@@ -108,6 +109,19 @@ export async function logAgentExecution(data: z.infer<typeof logAgentRunSchema>)
     if (requestLogError) {
       // Log but don't fail - ai_agent_runs is the primary log
       console.error("[v0] Error logging to ai_request_logs:", requestLogError.message)
+    }
+
+    if (validated.status !== "cancelled") {
+      const roiResult = await recordTaskRoi(supabase, user.id, {
+        subject_type: "agent_run",
+        subject_id: agentRun?.id,
+        subject_name: validated.agentName,
+        model: modelId,
+        outcome: validated.status,
+        prompt_tokens: validated.promptTokens,
+        completion_tokens: validated.completionTokens,
+      })
+      if (!roiResult.recorded) console.error("[v0] ROI not recorded:", roiResult.error)
     }
 
     return { success: true, data: agentRun }

@@ -1,9 +1,26 @@
 import { AgentSystem } from "../ai/agent-system"
+import { LearningLayerSystem, EMPTY_CROSS_AGENT_CONTEXT } from "../ai/learning-layer-system"
 import { SupplyChainOptimizer } from "../supply-chain/optimizer"
 import { EmbeddingSystem } from "../embeddings/embedding-system"
 import { CodeGenerator } from "../developer/code-generator"
 import { createClient } from "@supabase/supabase-js"
 import type { AIWorkflow, AIWorkflowRun } from "../types/database"
+import { recordTaskRoi } from "../roi/record-task-roi"
+
+type StepTokens = { prompt?: number; completion?: number; prompt_tokens?: number; completion_tokens?: number }
+
+/** Agent steps report tokens as {prompt, completion}; direct completions report {prompt_tokens, completion_tokens}. */
+function sumStepTokens(results: Record<string, any>): { prompt: number; completion: number } {
+  let prompt = 0
+  let completion = 0
+  for (const result of Object.values(results)) {
+    const tokens: StepTokens | undefined = result?.tokens
+    if (!tokens || typeof tokens !== "object") continue
+    prompt += Number(tokens.prompt ?? tokens.prompt_tokens ?? 0) || 0
+    completion += Number(tokens.completion ?? tokens.completion_tokens ?? 0) || 0
+  }
+  return { prompt, completion }
+}
 
 // Define the workflow step interface
 export interface WorkflowStep {
@@ -44,17 +61,17 @@ export interface WorkflowExecutionResult {
 
 // Workflow system class
 export class WorkflowSystem {
-  private supabase: any
-  private agentSystem: AgentSystem
+  protected supabase: any
+  protected agentSystem: AgentSystem
   private supplyChainOptimizer: SupplyChainOptimizer
-  private embeddingSystem: EmbeddingSystem
+  protected embeddingSystem: EmbeddingSystem
   private codeGenerator: CodeGenerator
 
   constructor(supabaseUrl: string, supabaseKey: string) {
     this.supabase = createClient(supabaseUrl, supabaseKey)
     this.agentSystem = new AgentSystem(this.supabase)
     this.supplyChainOptimizer = new SupplyChainOptimizer()
-    this.embeddingSystem = new EmbeddingSystem(this.supabase)
+    this.embeddingSystem = new EmbeddingSystem(supabaseUrl, supabaseKey)
     this.codeGenerator = new CodeGenerator(process.env.OPENAI_API_KEY || "")
   }
 
@@ -122,10 +139,12 @@ export class WorkflowSystem {
   ): Promise<WorkflowExecutionResult> {
     const startTime = Date.now()
     let context: WorkflowContext | undefined
+    let workflowName: string | undefined
 
     try {
       // Get the workflow
       const workflow = await this.getWorkflow(workflowId, userId)
+      workflowName = workflow.name
 
       // Create a workflow run
       const { data: runData, error: runError } = await this.supabase
@@ -193,6 +212,8 @@ export class WorkflowSystem {
         throw updateError
       }
 
+      await this.recordWorkflowRoi(userId, runId, workflowName, "completed", context.results)
+
       return {
         workflow_id: workflowId,
         run_id: runId,
@@ -213,6 +234,8 @@ export class WorkflowSystem {
             error: error instanceof Error ? error.message : "Unknown error",
           })
           .eq("id", context.run_id)
+
+        await this.recordWorkflowRoi(userId, context.run_id, workflowName, "failed", context.results)
       }
 
       return {
@@ -226,8 +249,27 @@ export class WorkflowSystem {
     }
   }
 
+  private async recordWorkflowRoi(
+    userId: string,
+    runId: string,
+    workflowName: string | undefined,
+    outcome: "completed" | "failed",
+    results: Record<string, any>,
+  ): Promise<void> {
+    const { prompt, completion } = sumStepTokens(results)
+    const roi = await recordTaskRoi(this.supabase, userId, {
+      subject_type: "workflow_run",
+      subject_id: runId,
+      subject_name: workflowName,
+      outcome,
+      prompt_tokens: prompt,
+      completion_tokens: completion,
+    })
+    if (!roi.recorded) console.error("[v0] Workflow ROI not recorded:", roi.error)
+  }
+
   // Execute a workflow step
-  private async executeWorkflowStep(steps: WorkflowStep[], context: WorkflowContext): Promise<void> {
+  protected async executeWorkflowStep(steps: WorkflowStep[], context: WorkflowContext): Promise<void> {
     // Get the current step
     const currentStep = steps.find((step) => step.id === context.current_step)
 
@@ -285,7 +327,7 @@ export class WorkflowSystem {
   }
 
   // Find the next step based on conditions
-  private findNextStep(currentStep: WorkflowStep, context: WorkflowContext): string | null {
+  protected findNextStep(currentStep: WorkflowStep, context: WorkflowContext): string | null {
     // If there are no next steps, we're done
     if (currentStep.next_steps.length === 0) {
       return null
@@ -349,11 +391,25 @@ export class WorkflowSystem {
 
     // Replace variables in the query
     let processedQuery = this.replaceVariables(query, context)
+    const requestText = processedQuery
 
     if (context.input.asset_context) {
       console.log(`[v0] Adding asset context to agent query for step ${step.id}`)
       processedQuery = `${processedQuery}\n\n## Asset Context\n\nThe following assets have been selected for this workflow:\n\n${context.input.asset_context}\n\nPlease use this asset information to provide specific, data-driven recommendations.`
     }
+
+    const learning = context.user_id
+      ? await new LearningLayerSystem(this.supabase).buildCrossAgentContext(requestText, context.user_id, {
+          requested: context.input.includeLearningData === true || context.input.include_learning_data === true,
+        })
+      : EMPTY_CROSS_AGENT_CONTEXT
+    if (learning.text) {
+      processedQuery = `${processedQuery}\n\n${learning.text}`
+    }
+    const attachLearning = (result: any) =>
+      learning.sources.length > 0 && result && typeof result === "object"
+        ? { ...result, learning: { used: learning.sources.length, sources: learning.sources } }
+        : result
 
     // If agent_id is provided, try to execute with it
     if (agent_id) {
@@ -380,11 +436,13 @@ export class WorkflowSystem {
           }
 
           // Execute directly with template configuration
-          return await this.executeAgentDirectly(tempAgentConfig, processedQuery, {
-            maxIterations: max_iterations,
-            timeoutMs: timeout_ms,
-            verbose: false,
-          })
+          return attachLearning(
+            await this.executeAgentDirectly(tempAgentConfig, processedQuery, {
+              maxIterations: max_iterations,
+              timeoutMs: timeout_ms,
+              verbose: false,
+            }),
+          )
         }
 
         // Fallback: try to execute with existing agent system (for backward compatibility)
@@ -393,7 +451,7 @@ export class WorkflowSystem {
           timeoutMs: timeout_ms,
           verbose: false,
         })
-        return result
+        return attachLearning(result)
       } catch (error) {
         console.log(`[v0] Agent ${agent_id} execution failed, attempting fallback execution`)
         // Continue to fallback logic below
@@ -419,14 +477,16 @@ export class WorkflowSystem {
           user_id: context.user_id,
         }
 
-        return await this.executeAgentDirectly(tempAgentConfig, processedQuery, {
-          maxIterations: max_iterations,
-          timeoutMs: timeout_ms,
-          verbose: false,
-        })
+        return attachLearning(
+          await this.executeAgentDirectly(tempAgentConfig, processedQuery, {
+            maxIterations: max_iterations,
+            timeoutMs: timeout_ms,
+            verbose: false,
+          }),
+        )
       } catch (fallbackError) {
         console.error(`[v0] Fallback execution failed:`, fallbackError)
-        throw new Error(`Agent execution failed for step ${step.id}: ${fallbackError.message}`)
+        throw new Error(`Agent execution failed for step ${step.id}: ${fallbackError instanceof Error ? fallbackError.message : String(fallbackError)}`)
       }
     }
 
@@ -1048,7 +1108,7 @@ export class WorkflowSystem {
     }
 
     // Ensure all workflow fields are properly typed and handle null values
-    return (data || []).map((workflow) => ({
+    return (data || []).map((workflow: any) => ({
       ...workflow,
       name: String(workflow.name || ""),
       description: String(workflow.description || ""),
@@ -1133,7 +1193,7 @@ export class WorkflowSystem {
       }
     } catch (error) {
       console.error(`[v0] Direct agent execution failed:`, error)
-      throw new Error(`Direct agent execution failed: ${error.message}`)
+      throw new Error(`Direct agent execution failed: ${error instanceof Error ? error.message : String(error)}`)
     }
   }
 

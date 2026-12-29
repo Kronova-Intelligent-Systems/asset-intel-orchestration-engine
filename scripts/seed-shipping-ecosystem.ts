@@ -201,19 +201,21 @@ function generateReusablePackage(index: number): { package: ReusablePackageInser
     package_id: `PKG-${index.toString().padStart(4, "0")}`,
     name: `${packageType.name} #${index + 1}`,
     description: `${packageType.material} ${packageType.category} for sustainable shipping`,
-    qr_code: qrCode,
     dimensions,
     weight_capacity: weightCapacity,
     material: packageType.material,
-    category: packageType.category,
     reuse_count: reuseCount,
-    max_reuses: maxReuses,
+    expected_lifetime: maxReuses,
     status,
     location_id: null,
     current_shipment_id: null,
     shipment_history: [],
-    sustainability_score: Math.floor(Math.random() * 30 + 70), // 70-100 score
+    iot_enabled: true,
     metadata: {
+      qr_code: qrCode,
+      category: packageType.category,
+      max_reuses: maxReuses,
+      sustainability_score: Math.floor(Math.random() * 30 + 70), // 70-100 score
       manufacturer: ["EcoPackage", "GreenShip", "SustainBox", "ReusePack"][Math.floor(Math.random() * 4)],
       purchase_date: randomDate(730),
       warranty_expiry: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(),
@@ -233,7 +235,7 @@ function generateReusablePackage(index: number): { package: ReusablePackageInser
 }
 
 // Generate shipping record
-function generateShipping(availablePackages: ReusablePackageInsert[]): ShippingInsert {
+function generateShipping(availablePackages: ReusablePackageInsert[], userId: string): ShippingInsert {
   const carriers = ["FedEx", "UPS", "USPS", "DHL", "Amazon"]
   const statuses = ["delivered", "in_transit", "processing", "delayed", "returned"]
   const serviceLevels = ["Standard", "Express", "Priority", "Economy", "Overnight"]
@@ -293,9 +295,10 @@ function generateShipping(availablePackages: ReusablePackageInsert[]): ShippingI
     package_ids: packageIds,
     shipping_date: shippingDate,
     estimated_delivery: estimatedDelivery,
-    service_level: serviceLevel,
     iot_sensor_id: iotSensorId,
-    public_id: uuidv4().substring(0, 8),
+    public_id: uuidv4(),
+    user_id: userId,
+    metadata: { service_level: serviceLevel },
     created_at: randomDate(90),
     updated_at: new Date().toISOString(),
   }
@@ -306,31 +309,17 @@ export async function seedShippingEcosystem(packageCount = 50, shippingCount = 1
   console.log("🚀 Starting shipping ecosystem seeding...")
 
   try {
-    // Step 1: Create IoT sensor table if it doesn't exist
-    console.log("📊 Ensuring IoT sensor table exists...")
-    const { error: tableError } = await supabase.rpc("exec_sql", {
-      sql: `
-        CREATE TABLE IF NOT EXISTS public.iot_sensors (
-          id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-          sensor_id text UNIQUE NOT NULL,
-          device_type text NOT NULL,
-          status text NOT NULL DEFAULT 'active',
-          battery_level integer DEFAULT 100,
-          last_reading timestamptz DEFAULT now(),
-          location_data jsonb DEFAULT '[]'::jsonb,
-          sensor_readings jsonb DEFAULT '[]'::jsonb,
-          metadata jsonb DEFAULT '{}'::jsonb,
-          created_at timestamptz DEFAULT now(),
-          updated_at timestamptz DEFAULT now()
-        );
-        
-        CREATE INDEX IF NOT EXISTS idx_iot_sensors_sensor_id ON public.iot_sensors(sensor_id);
-        CREATE INDEX IF NOT EXISTS idx_iot_sensors_status ON public.iot_sensors(status);
-      `,
-    })
+    const userId = process.env.SEED_USER_ID
+    if (!userId) {
+      throw new Error("SEED_USER_ID is required so seeded shipments belong to a real user")
+    }
+
+    // Step 1: Confirm the IoT sensor table exists (the script can't create it)
+    console.log("📊 Checking IoT sensor table...")
+    const { error: tableError } = await supabase.from("iot_sensors" as any).select("id").limit(1)
 
     if (tableError) {
-      console.error("Error creating IoT sensor table:", tableError)
+      throw new Error(`The iot_sensors table is not available. Create it with a migration first: ${tableError.message}`)
     }
 
     // Step 2: Generate reusable packages with IoT sensors
@@ -370,7 +359,7 @@ export async function seedShippingEcosystem(packageCount = 50, shippingCount = 1
     const shippingData = []
 
     for (let i = 0; i < shippingCount; i++) {
-      const shipping = generateShipping(packageData)
+      const shipping = generateShipping(packageData, userId)
       shippingData.push(shipping)
     }
 
@@ -393,25 +382,37 @@ export async function seedShippingEcosystem(packageCount = 50, shippingCount = 1
 
     // Step 6: Update package shipment history
     console.log("🔄 Updating package shipment histories...")
-    for (const shipping of shippingData) {
-      if (shipping.package_ids && shipping.package_ids.length > 0) {
-        for (const packageId of shipping.package_ids) {
-          const { error: updateError } = await supabase
-            .from("reusable_packages")
-            .update({
-              current_shipment_id: shipping.status === "in_transit" ? shipping.id : null,
-              shipment_history: supabase.rpc("array_append", {
-                arr: "shipment_history",
-                elem: shipping.id,
-              }) as any,
-              reuse_count: supabase.rpc("increment_reuse_count") as any,
-            })
-            .eq("id", packageId)
+    const packageUpdates = new Map<
+      string,
+      { shipment_history: string[]; current_shipment_id: string | null; reuse_count: number }
+    >()
 
-          if (updateError) {
-            console.warn(`Warning: Could not update package ${packageId}:`, updateError)
-          }
+    for (const pkg of packageData) {
+      packageUpdates.set(pkg.id!, { shipment_history: [], current_shipment_id: null, reuse_count: pkg.reuse_count ?? 0 })
+    }
+
+    for (const shipping of shippingData) {
+      const shippedPackageIds = Array.isArray(shipping.package_ids) ? (shipping.package_ids as string[]) : []
+
+      for (const packageId of shippedPackageIds) {
+        const update = packageUpdates.get(packageId)
+        if (!update) continue
+
+        update.shipment_history.push(shipping.id!)
+        update.reuse_count += 1
+        if (shipping.status === "in_transit") {
+          update.current_shipment_id = shipping.id!
         }
+      }
+    }
+
+    for (const [packageId, update] of packageUpdates) {
+      if (update.shipment_history.length === 0) continue
+
+      const { error: updateError } = await supabase.from("reusable_packages").update(update).eq("id", packageId)
+
+      if (updateError) {
+        console.warn(`Warning: Could not update package ${packageId}:`, updateError)
       }
     }
 

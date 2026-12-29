@@ -129,6 +129,9 @@ export type CrmProvider = z.infer<typeof crmProviderSchema>
 export type CrmConnection = z.infer<typeof crmConnectionSchema>
 export type CreateCrmConnection = z.infer<typeof createCrmConnectionSchema>
 export type UpdateCrmConnection = z.infer<typeof updateCrmConnectionSchema>
+export type CreateCrmConnectionInput = Omit<CreateCrmConnection, "user_id" | "is_active"> & {
+  is_active?: boolean
+}
 export type CrmContact = z.infer<typeof crmContactSchema>
 export type CreateCrmContact = z.infer<typeof createCrmContactSchema>
 export type UpdateCrmContact = z.infer<typeof updateCrmContactSchema>

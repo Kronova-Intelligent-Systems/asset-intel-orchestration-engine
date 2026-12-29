@@ -1,7 +1,7 @@
 "use server"
 
 import { z } from "zod"
-import { AssetWorkflowOrchestrator } from "@/lib/workflows/asset-workflow-orchestrator"
+import { AssetWorkflowOrchestrator, type AgenticWorkflowStep } from "@/lib/workflows/asset-workflow-orchestrator"
 import { createServerSupabaseClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 
@@ -99,6 +99,8 @@ export async function createAssetWorkflowTemplate(formData: FormData) {
     const orchestrator = getAssetWorkflowOrchestrator()
     const workflow = await orchestrator.createAssetWorkflowTemplate({
       ...validatedData,
+      // The UI sends asset-specific step types the orchestrator handles beyond the base type union
+      steps: validatedData.steps as AgenticWorkflowStep[],
       user_id: user.id,
       metadata: {
         asset_context: rawData.asset_context,

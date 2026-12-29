@@ -9,7 +9,8 @@ import { RagConfiguration } from "@/components/embeddings/rag-configuration"
 import { EmbeddingsAnalytics } from "@/components/embeddings/embeddings-analytics"
 import { EmbeddingsJobs } from "@/components/embeddings/embeddings-jobs"
 import { Card, CardContent } from "@/components/ui/card"
-import { Database, Upload, Settings, Zap, BarChart, Clock } from "lucide-react"
+import { Database, Upload, Settings, Zap, BarChart, Clock, Brain } from "lucide-react"
+import { LearningLayerControls } from "@/components/embeddings/learning-layer-controls"
 import type { User } from "@supabase/supabase-js"
 import type { DataEmbedding, AIModel, AIAgent, EmbeddingJob } from "@/lib/types/database"
 import { SeedEmbeddingsButton } from "@/components/embeddings/seed-embeddings-button"
@@ -52,7 +53,7 @@ export function EmbeddingsClient({
       <CardContent className="p-4 sm:p-6">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
           <div className="w-full overflow-x-auto mb-6">
-            <TabsList className="inline-flex lg:grid lg:grid-cols-6 gap-1 sm:gap-2 w-auto lg:w-full min-w-max lg:min-w-0 h-auto p-1 bg-muted/50 backdrop-blur-sm">
+            <TabsList className="inline-flex lg:grid lg:grid-cols-7 gap-1 sm:gap-2 w-auto lg:w-full min-w-max lg:min-w-0 h-auto p-1 bg-muted/50 backdrop-blur-sm">
               <TabsTrigger
                 value="embeddings"
                 className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 whitespace-nowrap text-xs sm:text-sm data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
@@ -94,6 +95,13 @@ export function EmbeddingsClient({
               >
                 <Clock className="h-3.5 w-3.5 sm:h-4 sm:w-4 flex-shrink-0" />
                 <span>Jobs</span>
+              </TabsTrigger>
+              <TabsTrigger
+                value="learning"
+                className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 whitespace-nowrap text-xs sm:text-sm data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+              >
+                <Brain className="h-3.5 w-3.5 sm:h-4 sm:w-4 flex-shrink-0" />
+                <span>Learning</span>
               </TabsTrigger>
             </TabsList>
           </div>
@@ -142,6 +150,9 @@ export function EmbeddingsClient({
 
           <TabsContent value="jobs" className="mt-0">
             <EmbeddingsJobs jobs={embeddingJobs} userId={user.id} refreshData={refreshData} />
+          </TabsContent>
+          <TabsContent value="learning" className="mt-0">
+            <LearningLayerControls />
           </TabsContent>
         </Tabs>
       </CardContent>

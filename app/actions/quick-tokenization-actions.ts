@@ -36,26 +36,31 @@ export async function quickTokenizeAsset(params: QuickTokenizeParams) {
 
     console.log("[v0] [Quick Tokenization] Starting for asset:", params.assetId)
 
+    const startedAt = Date.now()
+    let loggedRequestId: string | undefined
+
     // Log AI/Voice request
     if (params.initiatedBy === "agent" && params.agentId) {
-      await logAIRequest(supabase, {
+      const requestLog = await logAIRequest(supabase, {
         userId: user.id,
         agentId: params.agentId,
-        requestType: "asset_tokenization",
-        inputData: { assetId: params.assetId, ...params },
+        requestType: "tool_execution",
+        prompt: `Tokenize asset ${params.assetId}`,
         modelId: "canton-tokenization-engine",
-        parameters: {},
+        parameters: { ...params },
+        metadata: { action: "asset_tokenization" },
       })
+      loggedRequestId = "requestId" in requestLog ? requestLog.requestId : undefined
     } else if (params.initiatedBy === "voice" && params.voiceCommand) {
-      await logVoiceRequest(supabase, {
+      const requestLog = await logVoiceRequest(supabase, {
         userId: user.id,
         agentId: params.agentId || "voice-tokenization-agent",
-        commandText: params.voiceCommand,
-        audioUrl: null,
+        transcription: params.voiceCommand,
         duration: 0,
-        language: "en-US",
-        context: { assetId: params.assetId },
+        languageCode: "en-US",
+        metadata: { assetId: params.assetId },
       })
+      loggedRequestId = "requestId" in requestLog ? requestLog.requestId : undefined
     }
 
     // Fetch asset details
@@ -99,7 +104,7 @@ export async function quickTokenizeAsset(params: QuickTokenizeParams) {
     })
 
     if (!authenticated) {
-      console.warn("[Canton] Authentication failed, proceeding with mock tokenization")
+      console.warn("[Canton] Authentication failed; this tokenization will be recorded as simulated, not on-chain")
     }
 
     // Create tokenized asset contract on Canton
@@ -126,6 +131,9 @@ export async function quickTokenizeAsset(params: QuickTokenizeParams) {
       [`Kronova::${user.id}`],
     )
 
+    // No contract ID means no ledger confirmed the contract, so the record must not look on-chain.
+    const simulated = !cantonContract?.contractId
+
     // Store tokenization in Supabase
     const { data: tokenRecord, error: tokenError } = await supabase
       .from("fractionalization_pools")
@@ -137,12 +145,13 @@ export async function quickTokenizeAsset(params: QuickTokenizeParams) {
         price_per_share: pricePerShare,
         total_value: latestValuation,
         status: "active",
-        blockchain_network: "canton",
-        smart_contract_address: cantonContract?.contractId || `canton_${Date.now()}`,
-        transaction_hash: `tx_${Date.now()}`,
+        blockchain_network: simulated ? "simulated" : "canton",
+        smart_contract_address: cantonContract?.contractId ?? `simulated_${Date.now()}`,
+        transaction_hash: null,
         created_at: new Date().toISOString(),
         metadata: {
           cantonContractId: cantonContract?.contractId,
+          simulated,
           complianceJurisdiction: params.complianceJurisdiction || "US",
           secondaryMarketEnabled: params.enableSecondaryMarket ?? true,
           initiatedBy: params.initiatedBy,
@@ -185,26 +194,25 @@ export async function quickTokenizeAsset(params: QuickTokenizeParams) {
       totalValue: latestValuation,
     }
 
-    if (params.initiatedBy === "agent" && params.agentId) {
+    if (loggedRequestId && params.initiatedBy === "agent" && params.agentId) {
       await logAIResult(supabase, {
-        requestId: null,
+        requestId: loggedRequestId,
         agentId: params.agentId,
         userId: user.id,
-        resultType: "tokenization_success",
-        resultData,
-        tokensUsed: 150,
-        executionTimeMs: Date.now() - Date.now(),
-        status: "success",
+        response: JSON.stringify(resultData),
+        analysis: resultData,
+        executionTimeMs: Date.now() - startedAt,
+        metadata: { resultType: "tokenization_success", status: "success", simulated },
       })
-    } else if (params.initiatedBy === "voice" && params.voiceCommand) {
+    } else if (loggedRequestId && params.initiatedBy === "voice" && params.voiceCommand) {
       await logVoiceResult(supabase, {
-        requestId: null,
+        requestId: loggedRequestId,
         userId: user.id,
         agentId: params.agentId || "voice-tokenization-agent",
-        success: true,
-        resultData,
-        executionTimeMs: Date.now() - Date.now(),
-        errorMessage: null,
+        response: JSON.stringify(resultData),
+        analysis: resultData,
+        executionTimeMs: Date.now() - startedAt,
+        metadata: { success: true, simulated },
       })
     }
 
@@ -221,12 +229,13 @@ export async function quickTokenizeAsset(params: QuickTokenizeParams) {
         totalValue: latestValuation,
         availableShares: totalShares,
         cantonContractId: cantonContract?.contractId,
+        simulated,
         smartContractAddress: tokenRecord.smart_contract_address,
-        blockchainNetwork: "Canton Network",
+        blockchainNetwork: simulated ? "Simulated (no Canton ledger)" : "Canton Network",
         secondaryMarketEnabled: params.enableSecondaryMarket ?? true,
         complianceJurisdiction: params.complianceJurisdiction || "US",
       },
-      message: `Successfully tokenized ${asset.name} into ${totalShares} shares at $${pricePerShare.toFixed(2)} per share`,
+      message: `${simulated ? "Simulated tokenization of" : "Successfully tokenized"} ${asset.name} into ${totalShares} shares at $${pricePerShare.toFixed(2)} per share${simulated ? " (not recorded on a Canton ledger)" : ""}`,
     }
   } catch (error) {
     console.error("[Quick Tokenization] Error:", error)
@@ -385,6 +394,7 @@ export async function grantOAuthTokenizationAccess(params: {
         metadata: {
           assetId: params.assetId,
           cantonContractId: oauthContract?.contractId,
+          simulated: !oauthContract?.contractId,
           grantedAt: new Date().toISOString(),
         },
       })
@@ -403,8 +413,11 @@ export async function grantOAuthTokenizationAccess(params: {
         expiresIn,
         scope: params.scopes.join(" "),
         cantonContractId: oauthContract?.contractId,
+        simulated: !oauthContract?.contractId,
       },
-      message: "OAuth access granted for asset tokenization API",
+      message: oauthContract?.contractId
+        ? "OAuth access granted for asset tokenization API"
+        : "OAuth access granted (not recorded on a Canton ledger)",
     }
   } catch (error) {
     console.error("[OAuth Tokenization] Error:", error)

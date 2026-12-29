@@ -193,7 +193,7 @@ export async function executeWorkflow(data: {
     // Verify ownership before execution
     const { data: workflow, error: fetchError } = await supabase
       .from("ai_workflows")
-      .select("user_id")
+      .select("user_id, name")
       .eq("id", data.workflowId)
       .single()
 

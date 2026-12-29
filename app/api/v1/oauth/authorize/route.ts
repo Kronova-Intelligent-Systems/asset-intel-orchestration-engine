@@ -1,12 +1,23 @@
 /**
  * Kronova v1 OAuth 2.1 Authorization Endpoint
- * MCP-compliant OAuth authorization server
+ * MCP-compliant OAuth authorization server.
+ *
+ * This endpoint never issues a code by itself: it records the validated request and sends the user to
+ * the consent screen, where an explicit approval is required (see ./decision/route.ts).
  */
 
 import type { NextRequest } from "next/server"
 import { createServerSupabaseClient } from "@/lib/supabase/server"
+import { createAdminSupabaseClient } from "@/lib/supabase/admin"
 import { redirect } from "next/navigation"
 import crypto from "crypto"
+import { clientKey, consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit"
+
+const MAX_PARAM_LENGTH = 2048
+
+function invalid(description: string, status = 400, error = "invalid_request") {
+  return Response.json({ error, error_description: description }, { status })
+}
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url)
@@ -19,115 +30,92 @@ export async function GET(request: NextRequest) {
   const codeChallenge = searchParams.get("code_challenge")
   const codeChallengeMethod = searchParams.get("code_challenge_method")
 
-  // Validate required parameters
   if (!clientId || !redirectUri || !responseType) {
-    return Response.json(
-      {
-        error: "invalid_request",
-        error_description: "Missing required parameters: client_id, redirect_uri, response_type",
-      },
-      { status: 400 },
-    )
+    return invalid("Missing required parameters: client_id, redirect_uri, response_type")
+  }
+
+  if ([clientId, redirectUri, scope, state ?? "", codeChallenge ?? ""].some((v) => v.length > MAX_PARAM_LENGTH)) {
+    return invalid("Parameter too long")
   }
 
   if (responseType !== "code") {
-    return Response.json(
-      {
-        error: "unsupported_response_type",
-        error_description: "Only 'code' response type is supported",
-      },
-      { status: 400 },
-    )
+    return invalid("Only 'code' response type is supported", 400, "unsupported_response_type")
   }
 
   // PKCE is required for OAuth 2.1
   if (!codeChallenge || codeChallengeMethod !== "S256") {
-    return Response.json(
-      {
-        error: "invalid_request",
-        error_description: "PKCE with S256 code challenge method is required",
-      },
-      { status: 400 },
-    )
+    return invalid("PKCE with S256 code challenge method is required")
   }
+
+  const limit = await consumeRateLimit({
+    bucket: `oauth-authorize:${clientKey(request)}`,
+    limit: 30,
+    windowSeconds: 600,
+  })
+  if (!limit.allowed) return rateLimitResponse(limit)
 
   const supabase = await createServerSupabaseClient()
+  const admin = createAdminSupabaseClient()
 
-  // Validate client
-  const { data: client, error: clientError } = await supabase
+  // Abandoned requests would otherwise accumulate, so expired ones are cleared on each new request.
+  void admin
+    .from("oauth_auth_requests")
+    .delete()
+    .lt("expires_at", new Date().toISOString())
+    .then(() => undefined)
+
+  const { data: client, error: clientError } = await admin
     .from("oauth_clients")
-    .select("*")
+    .select("redirect_uris, scope")
     .eq("client_id", clientId)
     .eq("is_active", true)
-    .single()
+    .maybeSingle()
 
   if (clientError || !client) {
-    return Response.json(
-      {
-        error: "invalid_client",
-        error_description: "Unknown or inactive client",
-      },
-      { status: 401 },
-    )
+    return invalid("Unknown or inactive client", 401, "invalid_client")
   }
 
-  // Validate redirect URI
-  const allowedUris = client.redirect_uris || []
+  const allowedUris: string[] = client.redirect_uris || []
   if (!allowedUris.includes(redirectUri)) {
-    return Response.json(
-      {
-        error: "invalid_request",
-        error_description: "Invalid redirect_uri",
-      },
-      { status: 400 },
-    )
+    return invalid("Invalid redirect_uri")
   }
 
-  // Check user session
+  // A request may only ask for scopes the client was registered with.
+  const allowedScopes = new Set(String(client.scope ?? "").split(/\s+/).filter(Boolean))
+  const requestedScopes = scope.split(/\s+/).filter(Boolean)
+  if (requestedScopes.some((s) => !allowedScopes.has(s))) {
+    return invalid("Requested scope is not allowed for this client", 400, "invalid_scope")
+  }
+
   const {
     data: { user },
   } = await supabase.auth.getUser()
 
+  const authRequestId = crypto.randomUUID()
+  const { error: insertError } = await admin.from("oauth_auth_requests").insert({
+    id: authRequestId,
+    client_id: clientId,
+    redirect_uri: redirectUri,
+    scope: requestedScopes.join(" "),
+    state,
+    code_challenge: codeChallenge,
+    code_challenge_method: codeChallengeMethod,
+    user_id: user?.id ?? null,
+    expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+  })
+
+  if (insertError) {
+    console.error("[OAuth Authorize] Failed to store authorization request:", insertError.message)
+    return invalid("Could not start the authorization request", 500, "server_error")
+  }
+
   if (!user) {
-    // Store auth request and redirect to login
-    const authRequestId = crypto.randomUUID()
-
-    await supabase.from("oauth_auth_requests").insert({
-      id: authRequestId,
-      client_id: clientId,
-      redirect_uri: redirectUri,
-      scope,
-      state,
-      code_challenge: codeChallenge,
-      code_challenge_method: codeChallengeMethod,
-      expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(), // 10 min
-    })
-
     const loginUrl = new URL("/login", request.url)
     loginUrl.searchParams.set("oauth_request", authRequestId)
-
     return redirect(loginUrl.toString())
   }
 
-  // Generate authorization code
-  const authCode = crypto.randomBytes(32).toString("hex")
-
-  await supabase.from("oauth_authorization_codes").insert({
-    code: authCode,
-    client_id: clientId,
-    user_id: user.id,
-    redirect_uri: redirectUri,
-    scope,
-    code_challenge: codeChallenge,
-    code_challenge_method: codeChallengeMethod,
-    expires_at: new Date(Date.now() + 5 * 60 * 1000).toISOString(), // 5 min
-  })
-
-  const callbackUrl = new URL(redirectUri)
-  callbackUrl.searchParams.set("code", authCode)
-  if (state) {
-    callbackUrl.searchParams.set("state", state)
-  }
-
-  return redirect(callbackUrl.toString())
+  const consentUrl = new URL("/oauth/authorize", request.url)
+  consentUrl.searchParams.set("request", authRequestId)
+  return redirect(consentUrl.toString())
 }

@@ -240,7 +240,7 @@ export function PredictiveAnalytics({ shippingData, analyticsData }: PredictiveA
             </CardHeader>
             <CardContent>
               <div className="space-y-4 max-h-[250px] overflow-auto pr-2">
-                {predictions.highRiskRoutes.map((route, index) => (
+                {predictions.highRiskRoutes.map((route: any, index: number) => (
                   <div key={index} className="p-3 border rounded-lg">
                     <div className="flex items-start justify-between">
                       <div>
@@ -275,7 +275,7 @@ export function PredictiveAnalytics({ shippingData, analyticsData }: PredictiveA
             </CardHeader>
             <CardContent>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {predictions.insights.map((insight, index) => (
+                {predictions.insights.map((insight: any, index: number) => (
                   <div key={index} className="flex items-start p-3 border rounded-lg">
                     <TrendingUp className="w-5 h-5 mr-2 text-blue-500 mt-0.5 flex-shrink-0" />
                     <p className="text-sm">{insight}</p>

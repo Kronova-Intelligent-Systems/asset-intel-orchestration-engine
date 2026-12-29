@@ -4,7 +4,7 @@
  * Handles async stablecoin operations including:
  * - Minting with collateral verification
  * - Burning with L1 release
- * - Compliance screening
+ * - Compliance screening status (screening itself is an enterprise pilot capability)
  */
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
@@ -99,6 +99,14 @@ serve(async (req) => {
       )
     }
 
+    // A negative or non-numeric amount would otherwise turn a mint into a burn or throw mid-operation.
+    if (operationType !== "compliance-check" && !/^[1-9][0-9]{0,38}$/.test(String(amount ?? ""))) {
+      return new Response(JSON.stringify({ success: false, error: "Amount must be a positive whole number" }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 400,
+      })
+    }
+
     let result: any
 
     switch (operationType) {
@@ -107,7 +115,7 @@ serve(async (req) => {
         break
 
       case "compliance-check":
-        result = await performComplianceCheck(stablecoin, targetAddress || "")
+        result = performComplianceCheck()
         break
 
       case "mint":
@@ -128,7 +136,7 @@ serve(async (req) => {
     return new Response(JSON.stringify(result), { headers: { ...corsHeaders, "Content-Type": "application/json" } })
   } catch (error) {
     console.error("[Stablecoin Edge Function] Error:", error)
-    return new Response(JSON.stringify({ success: false, error: error.message }), {
+    return new Response(JSON.stringify({ success: false, error: "Stablecoin operation failed" }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
       status: 500,
     })
@@ -152,7 +160,9 @@ async function verifyCollateral(
       return { verified: false, error: "No reserve configured" }
     }
 
-    const requiredCollateral = (BigInt(amount) * BigInt(Math.floor(stablecoin.collateral_ratio * 100))) / BigInt(10000)
+    // Collateral must back the whole supply after this operation, not just the new amount.
+    const resultingSupply = BigInt(stablecoin.total_supply || "0") + BigInt(amount)
+    const requiredCollateral = (resultingSupply * BigInt(Math.floor(stablecoin.collateral_ratio * 100))) / BigInt(10000)
 
     const hasEnoughCollateral = BigInt(reserve.collateral_amount) >= requiredCollateral
 
@@ -168,28 +178,27 @@ async function verifyCollateral(
   }
 }
 
-async function performComplianceCheck(
-  stablecoin: any,
-  targetAddress: string,
-): Promise<{ passed: boolean; riskScore?: number; flags?: string[] }> {
-  try {
-    const config = stablecoin.config?.complianceConfig
+const ENTERPRISE_PILOT_URL = "https://kronova.io/enterprise-pilot"
 
-    // Basic sanctions screening simulation
-    // In production, this would call Circle's compliance API
-    const riskScore = Math.random() * 100
-
-    const flags: string[] = []
-    if (riskScore > 70) flags.push("high_risk_score")
-
-    return {
-      passed: riskScore < 70,
-      riskScore,
-      flags,
-    }
-  } catch (error) {
-    console.error("[Compliance Check] Error:", error)
-    return { passed: false, flags: ["check_failed"] }
+// Address screening is provided by AetherNet QUAS and KVS, which are available through the enterprise
+// pilot. Minting does not depend on it. This operation never reports an address as cleared, so a caller
+// cannot mistake "not available" for "passed".
+function performComplianceCheck(): {
+  available: false
+  passed: false
+  status: "not_available"
+  flags: string[]
+  message: string
+  learnMoreUrl: string
+} {
+  return {
+    available: false,
+    passed: false,
+    status: "not_available",
+    flags: ["screening_not_available"],
+    message:
+      "Address screening is not part of this tier and no screening was performed. Minting does not require it. Screening is available through the AetherNet enterprise pilot.",
+    learnMoreUrl: ENTERPRISE_PILOT_URL,
   }
 }
 

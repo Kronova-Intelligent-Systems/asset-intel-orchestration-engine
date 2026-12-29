@@ -541,6 +541,7 @@ export function useDashboardMetrics() {
         totalEmbeddings: embeddings.length,
         recentWorkflowRuns: recentRuns.slice(0, 10), // Latest 10 runs
         totalTokenizedAssets: tokenizedAssets.length,
+        totalIoTDevices: iotSensorsCount,
       }
     },
     refetchInterval: 30 * 1000, // Refresh every 30 seconds

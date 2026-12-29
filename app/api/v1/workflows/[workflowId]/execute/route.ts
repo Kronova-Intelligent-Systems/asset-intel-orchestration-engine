@@ -2,6 +2,9 @@ import { type NextRequest, NextResponse, after } from "next/server"
 import { createServerSupabaseClient } from "@/lib/supabase/server"
 import { WorkflowSystem } from "@/lib/workflows/workflow-system"
 import { triggerWebhooks } from "@/lib/webhooks/webhook-delivery"
+import { enforceExecutionQuota } from "@/lib/security/rate-limit"
+import { incrementCounter } from "@/lib/security/atomic-counter"
+import { parseUserMetadata } from "@/lib/security/request-metadata"
 
 async function validateAPIKeyForExecution(apiKey: string) {
   const supabase = await createServerSupabaseClient()
@@ -58,10 +61,22 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
     const userId = validation.userId!
     const apiKeyId = validation.apiKeyId!
+
+    const quotaResponse = await enforceExecutionQuota("workflows", apiKeyId)
+    if (quotaResponse) return quotaResponse
+
     const supabase = await createServerSupabaseClient()
 
     const body = await request.json()
-    const { input = {}, webhookUrl, metadata = {} } = body
+    const { input = {}, webhookUrl, metadata: rawMetadata } = body
+
+    const metadata = parseUserMetadata(rawMetadata)
+    if (!metadata) {
+      return NextResponse.json(
+        { error: "Invalid field: metadata", message: "The 'metadata' field must be a small JSON object" },
+        { status: 400 },
+      )
+    }
 
     if (input && typeof input !== "object") {
       return NextResponse.json(
@@ -125,7 +140,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     } catch (error) {
       console.error("Workflow execution error:", error)
       runStatus = "failed"
-      errorMessage = error instanceof Error ? error.message : "Unknown error"
+      errorMessage = "Workflow execution failed"
       result = {
         workflow_id: workflowId,
         status: "failed",
@@ -147,23 +162,20 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         results: result,
         error: errorMessage,
         metadata: {
+          ...metadata,
           executedViaApi: true,
           apiKeyId,
           executionTimeMs: executionTime,
           input,
-          ...metadata,
         },
       })
       .select()
       .single()
 
-    await supabase
-      .from("ai_workflows")
-      .update({
-        last_executed_at: new Date().toISOString(),
-        execution_count: (workflow.execution_count || 0) + 1,
-      })
-      .eq("id", workflowId)
+    await incrementCounter(supabase, "ai_workflows", workflowId, "execution_count", {
+      match: { user_id: userId },
+      extra: { last_executed_at: new Date().toISOString() },
+    })
 
     const webhookEvent = runStatus === "completed" ? "workflow.execution.completed" : "workflow.execution.failed"
 
@@ -217,7 +229,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json(
       {
         error: "Internal server error",
-        message: error instanceof Error ? error.message : "An unexpected error occurred",
+        message: "An unexpected error occurred",
         timestamp: new Date().toISOString(),
       },
       { status: 500 },

@@ -4,7 +4,7 @@
  * Enterprise-grade integration with Digital Asset's Canton Network
  * Using the JSON Ledger API for Daml smart contract interactions
  *
- * Reference: https://docs.digitalasset.com/build/3.5/reference/app-dev/index.html
+ * Targets Daml SDK 3.4.11. Reference: https://docs.digitalasset.com/
  */
 
 import { z } from "zod"
@@ -59,7 +59,11 @@ export const stablecoinConfigSchema = z.object({
       maxTransactionAmount: z.string().optional(),
       dailyTransactionLimit: z.string().optional(),
     })
-    .default({}),
+    .default({
+      amlEnabled: true,
+      sanctionsScreening: true,
+      jurisdictionRestrictions: [],
+    }),
 })
 
 export type CantonParty = z.infer<typeof cantonPartySchema>

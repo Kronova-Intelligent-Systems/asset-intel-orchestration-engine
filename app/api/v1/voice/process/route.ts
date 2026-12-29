@@ -195,7 +195,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         error: "Voice processing failed",
-        message: error instanceof Error ? error.message : "Unknown error",
+        message: "The voice request could not be processed",
         timestamp: new Date().toISOString(),
       },
       { status: 500 },

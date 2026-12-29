@@ -296,7 +296,7 @@ export function generateShippingData(availablePackageIds: string[] = []): Shippi
     shipping_date: shippingDate,
     estimated_delivery: estimatedDelivery,
     actual_delivery: actualDelivery,
-    service_level: serviceLevel,
+    metadata: { service_level: serviceLevel },
     iot_sensor_id: iotSensorId,
     public_id: uuidv4().substring(0, 8),
     created_at: new Date().toISOString(),
@@ -320,7 +320,7 @@ export function generateShippingData(availablePackageIds: string[] = []): Shippi
         alerts.push({
           type: "temperature_excursion",
           severity: "high",
-          timestamp: sensorReadings.find((r: any) => r.temperature.value === maxTemp).timestamp,
+          timestamp: sensorReadings.find((r: any) => r.temperature.value === maxTemp)?.timestamp,
           message: `Temperature exceeded safe range: ${maxTemp.toFixed(1)}°C`,
           threshold: 8,
         })

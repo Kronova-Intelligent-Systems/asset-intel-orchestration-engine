@@ -48,7 +48,7 @@ export async function registerMCPClient(params: {
   client_type: "public" | "confidential"
 }): Promise<{ success: boolean; data?: MCPOAuthClient; error?: string }> {
   try {
-    const supabase = createClientSupabaseClient()
+    const supabase: any = createClientSupabaseClient()
 
     const { data, error } = await supabase.rpc("register_oauth_client", {
       p_client_name: params.client_name,
@@ -79,7 +79,7 @@ export async function listMCPClients(): Promise<{
   error?: string
 }> {
   try {
-    const supabase = createClientSupabaseClient()
+    const supabase: any = createClientSupabaseClient()
 
     const { data, error } = await supabase.from("oauth_clients").select("*").order("created_at", { ascending: false })
 
@@ -106,7 +106,7 @@ export async function createAuthorizationCode(params: {
   code_challenge_method: "S256" | "plain"
 }): Promise<{ success: boolean; code?: string; error?: string }> {
   try {
-    const supabase = createClientSupabaseClient()
+    const supabase: any = createClientSupabaseClient()
 
     const {
       data: { user },
@@ -147,7 +147,7 @@ export async function exchangeAuthorizationCode(params: {
   code_verifier: string
 }): Promise<{ success: boolean; data?: any; error?: string }> {
   try {
-    const supabase = createClientSupabaseClient()
+    const supabase: any = createClientSupabaseClient()
 
     const { data, error } = await supabase.rpc("exchange_authorization_code", {
       p_code: params.code,
@@ -184,7 +184,7 @@ export async function revokeMCPToken(
   token_type: "access" | "refresh" = "access",
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    const supabase = createClientSupabaseClient()
+    const supabase: any = createClientSupabaseClient()
 
     const { data, error } = await supabase.rpc("revoke_oauth_token", {
       p_token_hash: token_hash,

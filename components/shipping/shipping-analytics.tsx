@@ -112,7 +112,7 @@ export function ShippingAnalyticsComponent({ analyticsData = [], utilizationData
                     fill="#8884d8"
                     dataKey="reuses"
                     nameKey="name"
-                    label={({ name, percent }) => `${name}: ${(percent * 100).toFixed(0)}%`}
+                    label={({ name, percent }) => `${name}: ${((percent ?? 0) * 100).toFixed(0)}%`}
                   >
                     {packageUtilizationData.map((entry, index) => (
                       <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
@@ -172,7 +172,7 @@ export function ShippingAnalyticsComponent({ analyticsData = [], utilizationData
                   <CartesianGrid strokeDasharray="3 3" />
                   <XAxis dataKey="name" />
                   <YAxis domain={[0, 100]} />
-                  <Tooltip formatter={(value) => [`${value.toFixed(1)}%`, "On-time Rate"]} />
+                  <Tooltip formatter={(value) => [`${Number(value).toFixed(1)}%`, "On-time Rate"]} />
                   <Line type="monotone" dataKey="rate" stroke="#10b981" activeDot={{ r: 8 }} />
                 </LineChart>
               </ResponsiveContainer>

@@ -7,10 +7,8 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
 import { Deno } from "https://deno.land/std@0.168.0/runtime.ts"
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-}
+// Introspection is server-to-server only, so no cross-origin access is granted.
+const corsHeaders = {}
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -25,6 +23,38 @@ serve(async (req) => {
     const formData = await req.formData()
     const token = formData.get("token") as string
     const tokenTypeHint = formData.get("token_type_hint") as string
+
+    // RFC 7662: the caller must authenticate as a confidential client before learning anything.
+    const callerId = String(formData.get("client_id") ?? "")
+    const callerSecret = String(formData.get("client_secret") ?? "")
+    const { data: caller } = callerId
+      ? await supabase
+          .from("oauth_clients")
+          .select("client_secret")
+          .eq("client_id", callerId)
+          .eq("client_type", "confidential")
+          .eq("is_active", true)
+          .maybeSingle()
+      : { data: null }
+
+    const sha256 = async (value: string) =>
+      Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("")
+    const providedHash = `sha256:${await sha256(callerSecret)}`
+    const storedSecret: string = caller?.client_secret ?? ""
+    const storedHash = storedSecret.startsWith("sha256:") ? storedSecret : `sha256:${await sha256(storedSecret)}`
+
+    let diff = providedHash.length ^ storedHash.length
+    for (let i = 0; i < Math.min(providedHash.length, storedHash.length); i++) {
+      diff |= providedHash.charCodeAt(i) ^ storedHash.charCodeAt(i)
+    }
+    if (!caller || !callerSecret || diff !== 0) {
+      return new Response(JSON.stringify({ error: "invalid_client" }), {
+        status: 401,
+        headers: { "Content-Type": "application/json" },
+      })
+    }
 
     if (!token) {
       return new Response(JSON.stringify({ active: false }), {

@@ -1,6 +1,6 @@
 "use client"
 
-import { Bluetooth, Radar, RefreshCw, ShieldAlert } from "lucide-react"
+import { Bluetooth, Radar, RefreshCw, ShieldAlert, Siren } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -9,6 +9,7 @@ import { useIoTSnapshot } from "@/lib/hooks/use-iot-command"
 import { BluetoothSettlementTab } from "./bluetooth-settlement-tab"
 import { CriticalInfrastructureTab } from "./critical-infrastructure-tab"
 import { DevicesTab } from "./devices-tab"
+import { IncidentSimulationTab } from "./incident-simulation-tab"
 import { SampleDataNotice } from "./iot-ui"
 import { OverviewTab } from "./overview-tab"
 
@@ -77,6 +78,10 @@ export function IoTCommandCenter() {
                 <Bluetooth className="h-3.5 w-3.5" aria-hidden="true" />
                 Bluetooth settlement
               </TabsTrigger>
+              <TabsTrigger value="simulation" className="gap-1.5">
+                <Siren className="h-3.5 w-3.5" aria-hidden="true" />
+                Incident simulation
+              </TabsTrigger>
             </TabsList>
           </div>
 
@@ -91,6 +96,9 @@ export function IoTCommandCenter() {
           </TabsContent>
           <TabsContent value="settlement">
             <BluetoothSettlementTab />
+          </TabsContent>
+          <TabsContent value="simulation">
+            <IncidentSimulationTab />
           </TabsContent>
         </Tabs>
       )}

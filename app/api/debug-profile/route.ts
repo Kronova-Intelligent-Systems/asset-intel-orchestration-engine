@@ -1,7 +1,12 @@
-import { createServerSupabaseClient } from "@/lib/supabase/server"
 import { type NextRequest, NextResponse } from "next/server"
+import { requireAdmin } from "@/lib/auth/require-admin"
 
+// Admin-only diagnostic lookup.
 export async function GET(request: NextRequest) {
+  const admin = await requireAdmin()
+  if (!admin.ok) return admin.response
+  const { supabase } = admin
+
   const searchParams = request.nextUrl.searchParams
   const public_id = searchParams.get("public_id")
   const user_id = searchParams.get("user_id")
@@ -11,7 +16,6 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const supabase = await createServerSupabaseClient()
     let query = supabase.from("profiles").select("*")
 
     if (public_id) {
@@ -23,19 +27,13 @@ export async function GET(request: NextRequest) {
     const { data, error } = await query.maybeSingle()
 
     if (error) {
-      console.error("Error fetching profile:", error)
-      return NextResponse.json({ error: error.message }, { status: 500 })
-    }
-
-    // If in production, remove sensitive data
-    if (process.env.NODE_ENV === "production" && data) {
-      delete data.email
-      // Remove other sensitive fields as needed
+      console.error("Error fetching profile:", error.message)
+      return NextResponse.json({ error: "Failed to fetch profile" }, { status: 500 })
     }
 
     return NextResponse.json({ profile: data || null })
   } catch (error) {
-    console.error("Unexpected error in debug-profile API:", error)
+    console.error("Unexpected error in debug-profile API:", error instanceof Error ? error.message : error)
     return NextResponse.json({ error: "An unexpected error occurred" }, { status: 500 })
   }
 }

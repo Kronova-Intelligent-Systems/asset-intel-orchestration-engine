@@ -8,7 +8,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server"
 import { validateAPIAuth, apiError, apiSuccess } from "@/lib/auth/api-auth"
 import { generateText } from "ai"
 
-export async function POST(request: NextRequest, { params }: { params: { assetId: string } }) {
+export async function POST(request: NextRequest, { params }: { params: Promise<{ assetId: string }> }) {
   try {
     const auth = await validateAPIAuth(request, ["execute:agents"])
 
@@ -25,7 +25,7 @@ export async function POST(request: NextRequest, { params }: { params: { assetId
     const { data: asset, error: assetError } = await supabase
       .from("assets")
       .select("*")
-      .eq("id", params.assetId)
+      .eq("id", (await params).assetId)
       .eq("user_id", auth.userId!)
       .single()
 
@@ -71,7 +71,7 @@ Provide insights including:
     const { text } = await generateText({
       model: "google/gemini-2.0-flash",
       prompt,
-      maxTokens: 2000,
+      maxOutputTokens: 2000,
     })
 
     // Store insights
@@ -82,7 +82,7 @@ Provide insights including:
         prompt: `Asset insights for ${asset.name}`,
         result: text,
         metadata: {
-          asset_id: params.assetId,
+          asset_id: (await params).assetId,
           insight_type: insightType,
           generated_via: "api",
         },
@@ -91,7 +91,7 @@ Provide insights including:
       .single()
 
     return apiSuccess({
-      assetId: params.assetId,
+      assetId: (await params).assetId,
       assetName: asset.name,
       insightType,
       insights: text,

@@ -20,7 +20,7 @@ export async function sendSupportInquiry(data: SupportInquiryData) {
       from: "Kronova Support <help@kronova.io>",
       to: ["help@kronova.io"],
       subject: `Support Inquiry: ${subject}`,
-      reply_to: email,
+      replyTo: email,
       html: `
 <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
   <div style="background-color: #0e7490; padding: 20px; text-align: center; border-radius: 8px 8px 0 0;">

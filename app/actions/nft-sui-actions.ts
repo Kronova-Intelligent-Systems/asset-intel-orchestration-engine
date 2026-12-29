@@ -49,97 +49,12 @@ export async function mintNFT({ userId, profileId, name }: { userId: string; pro
   }
 }
 
-// Mint Sui NFT function (on blockchain)
-export async function mintSuiNFT(profileId: string, name: string, description: string, imageUrl: string) {
-  const supabase = await createServerSupabaseClient()
-
-  // Get the user's session
-  const {
-    data: { session },
-  } = await supabase.auth.getSession()
-  if (!session) {
-    redirect("/login")
-  }
-
-  // Get the user's wallet address
-  const { data: profile, error: profileError } = await supabase
-    .from("profiles")
-    .select("waddress")
-    .eq("id", profileId)
-    .single()
-
-  if (profileError || !profile) {
-    console.error("Error fetching profile:", profileError)
-    return { success: false, error: "Failed to fetch profile" }
-  }
-
-  if (!profile.waddress) {
-    return { success: false, error: "No wallet address found for this profile" }
-  }
-
-  try {
-    // Create a Sui client
-    const suiClient = createSuiClient()
-
-    // Create a transaction block
-    const tx = new Transaction()
-
-    // Prepare the NFT data
-    const nftName = name || "NFT"
-    const nftDescription = description || "Kronova Digital ID NFT"
-    const nftUrl = imageUrl || "https://app.kronova.io/images/kronova-icon.png"
-
-    // Call the mint function on the NFT contract
-    // This is a simplified example - you'll need to replace with your actual contract details
-    tx.moveCall({
-      target: `0x2::devnet_nft::mint`,
-      arguments: [tx.pure(nftName), tx.pure(nftDescription), tx.pure(nftUrl)],
-    })
-
-    // Set the gas budget
-    tx.setGasBudget(10000000)
-
-    // Sign and execute the transaction
-    const result = await suiClient.signAndExecuteTransaction({
-      transaction: tx,
-      options: {
-        showEffects: true,
-        showEvents: true,
-      },
-    })
-
-    console.log("Minted NFT:", result)
-
-    // Extract the NFT ID from the transaction result
-    const nftId = result.effects?.created?.[0]?.reference?.objectId
-
-    if (!nftId) {
-      return { success: false, error: "Failed to extract NFT ID from transaction" }
-    }
-
-    // Save the NFT information to the database
-    const { data: nftData, error: nftError } = await supabase
-      .from("sui_nfts")
-      .insert({
-        profile_id: profileId,
-        object_id: nftId,
-        name: nftName,
-        description: nftDescription,
-        image_url: nftUrl,
-        transaction_digest: result.digest,
-      })
-      .select()
-      .single()
-
-    if (nftError) {
-      console.error("Error saving NFT to database:", nftError)
-      return { success: true, nftId, warning: "NFT minted but failed to save to database" }
-    }
-
-    return { success: true, nftId, nftData }
-  } catch (error) {
-    console.error("Error minting NFT:", error)
-    return { success: false, error: `Failed to mint NFT: ${error instanceof Error ? error.message : String(error)}` }
+// On-chain minting needs the user's wallet to sign, so it runs client-side in
+// SuiNFTMintModal and is recorded through recordSuiMint in sui-actions.ts.
+export async function mintSuiNFT(_profileId: string, _name: string, _description: string, _imageUrl: string) {
+  return {
+    success: false,
+    error: "Minting on Sui must be signed in the user's wallet. Use the mint dialog instead.",
   }
 }
 

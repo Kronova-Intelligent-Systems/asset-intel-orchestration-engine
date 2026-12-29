@@ -14,6 +14,7 @@ const createAssetAgentSchema = z.object({
   parameters: z.object({
     temperature: z.number().min(0).max(1),
     max_tokens: z.number().int().min(100).max(4000),
+    data_sources: z.record(z.string(), z.unknown()).optional(),
   }),
   target_assets: z.array(z.string().uuid()).min(1, "At least one target asset is required"),
   auto_insights: z.boolean().default(true),

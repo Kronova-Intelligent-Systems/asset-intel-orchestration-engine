@@ -3,7 +3,7 @@ import { cookies } from 'next/headers'
 import { Database } from '@/lib/supabase'
 
 export default function useSupabaseServer(
-  cookieStore: ReturnType<typeof cookies>
+  cookieStore: Awaited<ReturnType<typeof cookies>>
   ) {
     return createServerClient<Database>(
         process.env.NEXT_PUBLIC_SUPABASE_URL!,

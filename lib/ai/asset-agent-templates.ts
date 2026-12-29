@@ -1,5 +1,7 @@
 import type { AgentTemplate } from "./agent-templates"
 
+export type { AgentTemplate }
+
 export const assetAgentTemplates: AgentTemplate[] = [
   {
     id: "asset-predictive-maintenance-specialist",

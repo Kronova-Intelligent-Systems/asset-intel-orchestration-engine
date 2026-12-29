@@ -1,8 +1,12 @@
 import { type NextRequest, NextResponse, after } from "next/server"
+import { createClient } from "@supabase/supabase-js"
 import { createServerSupabaseClient } from "@/lib/supabase/server"
 import { AgentSystem } from "@/lib/ai/agent-system"
 import { triggerWebhooks } from "@/lib/webhooks/webhook-delivery"
 import { formatAssetContext } from "@/lib/utils/asset-context-formatter"
+import { enforceExecutionQuota } from "@/lib/security/rate-limit"
+import { incrementCounter } from "@/lib/security/atomic-counter"
+import { parseUserMetadata } from "@/lib/security/request-metadata"
 
 async function validateAPIKeyForExecution(apiKey: string) {
   const supabase = await createServerSupabaseClient()
@@ -59,10 +63,21 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
     const userId = validation.userId!
     const apiKeyId = validation.apiKeyId!
+
+    const quotaResponse = await enforceExecutionQuota("agents", apiKeyId)
+    if (quotaResponse) return quotaResponse
     const supabase = await createServerSupabaseClient()
 
     const body = await request.json()
-    const { prompt, assetIds = [], dataStreamIds = [], webhookUrl, metadata = {} } = body
+    const { prompt, assetIds = [], dataStreamIds = [], webhookUrl, metadata: rawMetadata } = body
+
+    const metadata = parseUserMetadata(rawMetadata)
+    if (!metadata) {
+      return NextResponse.json(
+        { error: "Invalid field: metadata", message: "The 'metadata' field must be a small JSON object" },
+        { status: 400 },
+      )
+    }
 
     if (!prompt || typeof prompt !== "string") {
       return NextResponse.json(
@@ -138,7 +153,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       }
     }
 
-    const agentSystem = new AgentSystem(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!)
+    const agentSystem = new AgentSystem(
+      createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!),
+    )
 
     const fullPrompt = assetContext ? `${assetContext}\n\n${prompt}` : prompt
 
@@ -152,14 +169,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         user_id: userId,
         agent_id: agentId,
         prompt: prompt,
-        result: `Execution failed: ${error instanceof Error ? error.message : "Unknown error"}`,
+        result: "Execution failed",
         metadata: {
           assetIds,
           dataStreamIds,
           executedViaApi: true,
           apiKeyId,
           status: "failed",
-          error: error instanceof Error ? error.message : "Unknown error",
+          error: "Agent execution failed",
           ...metadata,
         },
       })
@@ -172,7 +189,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           payload: {
             agentId,
             agentName: agent.name,
-            error: error instanceof Error ? error.message : "Unknown error",
+            error: "Agent execution failed",
             executionTime: Date.now() - startTime,
             timestamp: new Date().toISOString(),
           },
@@ -182,7 +199,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       return NextResponse.json(
         {
           error: "Agent execution failed",
-          message: error instanceof Error ? error.message : "An unknown error occurred during execution",
+          message: "The agent could not complete this execution",
         },
         { status: 500 },
       )
@@ -213,13 +230,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       .select()
       .single()
 
-    await supabase
-      .from("ai_agents")
-      .update({
-        last_executed_at: new Date().toISOString(),
-        execution_count: (agent.execution_count || 0) + 1,
-      })
-      .eq("id", agentId)
+    await incrementCounter(supabase, "ai_agents", agentId, "execution_count", {
+      match: { user_id: userId },
+      extra: { last_executed_at: new Date().toISOString() },
+    })
 
     // Delivered after the response is sent; `after` keeps the function alive for retries.
     after(() =>
@@ -255,7 +269,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json(
       {
         error: "Internal server error",
-        message: error instanceof Error ? error.message : "An unexpected error occurred",
+        message: "An unexpected error occurred",
         timestamp: new Date().toISOString(),
       },
       { status: 500 },

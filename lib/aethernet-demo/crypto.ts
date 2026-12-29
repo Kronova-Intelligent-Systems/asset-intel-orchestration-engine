@@ -100,6 +100,40 @@ export async function seal(sender: Identity, recipient: Identity, plaintext: unk
   return { envelope, header: { ...header, signature: await signBody(sender, "aethernet.message", header) } }
 }
 
+export interface PqcEncryption {
+  algorithm: "ML-KEM-1024+AES-256-GCM"
+  /** AES-256-GCM output with the 16-byte auth tag appended, base64 */
+  ciphertext: string
+  /** ML-KEM-1024 ciphertext, base64 */
+  encapsulatedKey: string
+  /** 12-byte IV, base64 */
+  iv: string
+}
+
+/**
+ * Seal a payload to the QUAS enclave. The gateway's contract: the 32-byte ML-KEM shared secret is the raw AES-256 key
+ * (no KDF), the 16-byte tag is appended to the ciphertext, and there is no AAD. This matches WebCrypto's AES-GCM output.
+ */
+export function sealForEnclave(enclaveKemPublic: KeyObject, plaintext: Uint8Array): PqcEncryption {
+  const { ciphertext: kemCiphertext, sharedKey } = kem.encapsulate(enclaveKemPublic)
+  const iv = nodeCrypto.randomBytes(12)
+  const cipher = nodeCrypto.createCipheriv("aes-256-gcm", sharedKey, iv)
+  const sealed = Buffer.concat([cipher.update(plaintext), cipher.final(), cipher.getAuthTag()])
+  return {
+    algorithm: "ML-KEM-1024+AES-256-GCM",
+    ciphertext: sealed.toString("base64"),
+    encapsulatedKey: kemCiphertext.toString("base64"),
+    iv: iv.toString("base64"),
+  }
+}
+
+/** Flip one bit in the middle of a base64 blob, as an on-path attacker would. */
+export function flipByte(base64: string): string {
+  const bytes = Buffer.from(base64, "base64")
+  bytes[Math.floor(bytes.length / 2)] ^= 0x01
+  return bytes.toString("base64")
+}
+
 export type GatewayVerdict = { ok: true; digest: string } | { ok: false; reason: string }
 
 /** The blind edge proxy: sees only the envelope and its signed header, never plaintext. */

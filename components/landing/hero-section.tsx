@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import Image from "next/image"
-import { ArrowRight, Zap, Network, ShieldCheck, BrainCircuit, Bot, Sparkles, Database, Lock } from "lucide-react"
+import { ArrowRight, ShieldCheck, Database, KeyRound, Fingerprint, Gavel, Landmark, TrendingUp } from "lucide-react"
 import { motion } from "framer-motion"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -14,12 +14,12 @@ export function HeroSection() {
   }
 
   const hexagons = [
-    { label: "AI-DRIVEN\nANALYTICS", icon: BrainCircuit, delay: 0.2 },
-    { label: "COGNITIVE\nAGENTS", icon: Bot, delay: 0.3 },
-    { label: "REAL-TIME\nINTELLIGENCE", icon: Sparkles, delay: 0.4 },
-    { label: "SECURE DATA\nHANDLING", icon: Lock, delay: 0.5 },
-    { label: "OPTIMIZED\nINTEGRATIONS", icon: Network, delay: 0.6 },
-    { label: "INTELLIGENT\nREPORTING", icon: Database, delay: 0.7 },
+    { label: "SEALED MANDATES\n(ML-KEM)", icon: KeyRound, delay: 0.2 },
+    { label: "SIGNED AGENTS\n(ML-DSA, KYA)", icon: Fingerprint, delay: 0.3 },
+    { label: "QUAS POLICY\nENFORCEMENT", icon: Gavel, delay: 0.4 },
+    { label: "KVS COUNTERPARTY\nMEMORY", icon: Database, delay: 0.5 },
+    { label: "CANTON\nSETTLEMENT", icon: Landmark, delay: 0.6 },
+    { label: "MEASURED ROI\nPER TASK", icon: TrendingUp, delay: 0.7 },
   ]
 
   return (
@@ -37,19 +37,32 @@ export function HeroSection() {
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0, transition: { duration: 0.6 } }}
       >
-        <div className="flex items-center gap-3">
-          <Image
-            src="/logos/kronova-logo-icon.svg"
-            alt="Kronova"
-            width={48}
-            height={48}
-            className="h-10 w-10 md:h-12 md:w-12"
-            priority
-          />
-          <div>
-            <h2 className="text-sm font-semibold tracking-wider text-primary uppercase">KRONOVA</h2>
-            <p className="text-xs text-muted-foreground">INTELLIGENT SYSTEMS</p>
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <Image
+              src="/logos/kronova-logo-icon.svg"
+              alt="Kronova"
+              width={48}
+              height={48}
+              className="h-10 w-10 md:h-12 md:w-12"
+              priority
+            />
+            <div>
+              <h2 className="text-sm font-semibold tracking-wider text-primary uppercase">KRONOVA</h2>
+              <p className="text-xs text-muted-foreground">INTELLIGENT SYSTEMS</p>
+            </div>
           </div>
+          <nav aria-label="Primary" className="flex items-center gap-1 text-sm font-medium">
+            <Link href="/demo" className="rounded-md px-3 py-2 text-foreground transition-colors hover:bg-primary/10">
+              Live demo
+            </Link>
+            <Link href="/platform" className="hidden rounded-md px-3 py-2 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-foreground sm:block">
+              Platform
+            </Link>
+            <Link href="/about" className="hidden rounded-md px-3 py-2 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-foreground sm:block">
+              About
+            </Link>
+          </nav>
         </div>
       </motion.div>
 
@@ -66,30 +79,35 @@ export function HeroSection() {
 
             <motion.div variants={fadeIn} className="space-y-4 md:space-y-5">
               <Badge variant="outline" className="py-2 px-4 border-primary/60 text-primary bg-primary/10 text-sm font-semibold inline-flex items-center gap-2">
-                <Zap className="w-4 h-4" />
-                UNLEASHING REAL-TIME INTELLIGENCE
+                <ShieldCheck className="w-4 h-4" />
+                POST-QUANTUM SECURE AGENT COMMERCE
               </Badge>
-              <h1 className="text-4xl font-bold tracking-tight sm:text-5xl md:text-6xl lg:text-7xl xl:text-8xl !leading-tight text-balance">
-                <span className="block text-foreground">Transforming Data</span>
+              <h1 className="text-4xl font-bold tracking-tight sm:text-5xl md:text-6xl lg:text-6xl xl:text-7xl !leading-tight text-balance">
+                <span className="block text-foreground">Agents that pay each other,</span>
                 <span className="block bg-clip-text text-transparent bg-gradient-to-r from-primary via-accent to-secondary mt-2">
-                  Into Actionable Insight
+                  secured for the post-quantum era.
                 </span>
               </h1>
             </motion.div>
 
             <motion.p variants={fadeIn} className="max-w-2xl text-base md:text-lg text-muted-foreground leading-relaxed">
-              The only platform utilizing a sovereign, cloud agnostic, post-quantum-secure, zero-trust, new-era mainframe to secure mission-critical, intelligent M2M commerce, AI token commoditization, RWA tokenization, MCP payloads, institutional AP2 payments and escrows, and stablecoin transfers and issuance — while assuring regulatory compliance, from silicon to private settlement.
+              Kronova lets AI agents negotiate, sign and settle payments. Every mandate is sealed with ML-KEM and signed with ML-DSA, checked by deterministic policy outside the LLM, and settled on Canton. Payments made today need to stay confidential for years, so they shouldn&apos;t depend on cryptography that may not last that long.
             </motion.p>
 
             <motion.div variants={fadeIn} className="flex flex-col sm:flex-row gap-4 pt-2">
               <Button asChild size="lg" className="bg-gradient-to-r from-primary to-accent hover:from-primary/90 hover:to-accent/90 text-primary-foreground font-semibold shadow-lg shadow-primary/30 hover:shadow-xl transition-all group">
-                <Link href="/signup">
-                  Get Started <ArrowRight className="ml-2 h-5 w-5 transition-transform group-hover:translate-x-1" />
+                <Link href="/demo">
+                  Run the live demo <ArrowRight className="ml-2 h-5 w-5 transition-transform group-hover:translate-x-1" />
                 </Link>
               </Button>
               <Button asChild variant="outline" size="lg" className="border-primary/40 text-foreground hover:bg-primary/10 hover:border-primary/60 bg-transparent">
+                <Link href="/signup">
+                  Create free account
+                </Link>
+              </Button>
+              <Button asChild variant="ghost" size="lg" className="text-muted-foreground hover:text-foreground">
                 <Link href="/login">
-                  Sign In
+                  Sign in
                 </Link>
               </Button>
             </motion.div>

@@ -5,7 +5,7 @@ import { v4 as uuidv4 } from "uuid"
 import { revalidatePath } from "next/cache"
 import { generateReusablePackage, generateShippingData } from "@/lib/seed/shipping-seed"
 import type { Database } from "@/lib/supabase/database.types"
-import { checkColumnExists, ensureShippingSchemaExists } from "@/lib/supabase/schema-helpers"
+import { checkColumnExists, ensureShippingSchemaExists, runSql } from "@/lib/supabase/schema-helpers"
 
 // Define types based on the database schema
 type ShippingInsert = Database["public"]["Tables"]["shipping"]["Insert"]
@@ -29,12 +29,14 @@ function randomDate(start = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000), en
 
 // Update the createShippingDescription function to include IoT sensor data
 function createShippingDescription(shippingData: ShippingInsert): string {
+  const origin = (shippingData.origin_address ?? {}) as Record<string, any>
+  const destination = (shippingData.destination_address ?? {}) as Record<string, any>
   const description = `
     Tracking Number: ${shippingData.tracking_number}
     Status: ${shippingData.status}
     Carrier: ${shippingData.carrier}
-    Origin: ${shippingData.origin_address?.street}, ${shippingData.origin_address?.city}, ${shippingData.origin_address?.state}, ${shippingData.origin_address?.country}
-    Destination: ${shippingData.destination_address?.street}, ${shippingData.destination_address?.city}, ${shippingData.destination_address?.state}, ${shippingData.destination_address?.country}
+    Origin: ${origin.street}, ${origin.city}, ${origin.state}, ${origin.country}
+    Destination: ${destination.street}, ${destination.city}, ${destination.state}, ${destination.country}
     Weight: ${shippingData.weight} kg
     Shipping Date: ${shippingData.shipping_date}
     Estimated Delivery: ${shippingData.estimated_delivery}
@@ -48,8 +50,8 @@ function createShippingDescription(shippingData: ShippingInsert): string {
 export async function seedShipmentEmbeddings(userId: string, count = 50) {
   const supabase = await createServerSupabaseClient()
 
-  // Use the provided userId or fall back to the environment variable
-  const targetUserId = userId || process.env.SEED_USER_ID || "00000000-0000-0000-0000-000000000000"
+  if (!userId) throw new Error("A user id is required to seed shipment embeddings")
+  const targetUserId = userId
 
   console.log(`Starting to seed ${count} shipment embeddings for user ${targetUserId}...`)
 
@@ -63,11 +65,11 @@ export async function seedShipmentEmbeddings(userId: string, count = 50) {
     records.push({
       id: uuidv4(),
       name: `Shipment ${shippingData.tracking_number}`,
-      description: `Shipment from ${shippingData.origin_address?.country} to ${shippingData.destination_address?.country}`,
+      description: `Shipment from ${(shippingData.origin_address as Record<string, any> | null)?.country} to ${(shippingData.destination_address as Record<string, any> | null)?.country}`,
       source_type: "shipping",
       source_id: shippingData.tracking_number,
       embedding_model: "text-embedding-ada-002",
-      vector_data: embedding,
+      vector_data: JSON.stringify(embedding),
       metadata: {
         content: shippingText,
         shipping_data: shippingData,
@@ -105,7 +107,7 @@ export async function seedReusablePackages(count = 20) {
 
     // If the columns don't exist, add them
     if (!hasCurrentShipmentId || !hasShipmentHistory) {
-      const { error } = await supabase.sql(`
+      const { error } = await runSql(`
         DO $$
         BEGIN
           -- Add current_shipment_id if it doesn't exist
@@ -166,7 +168,7 @@ export async function seedShippingRecords(count = 30) {
 
     // If the column doesn't exist, add it
     if (!hasPackageIds) {
-      const { error } = await supabase.sql(`
+      const { error } = await runSql(`
         ALTER TABLE public.shipping 
         ADD COLUMN IF NOT EXISTS package_ids uuid[] DEFAULT NULL;
       `)
@@ -220,7 +222,10 @@ export async function seedShippingRecords(count = 30) {
 }
 
 // Comprehensive function to seed all shipping-related data
-export async function seedShippingDashboard(packageCount = 20, shippingCount = 30) {
+export async function seedShippingDashboard(
+  packageCount = 20,
+  shippingCount = 30,
+): Promise<{ success: boolean; packages?: number; shipments?: number; error?: string }> {
   try {
     // First ensure all required tables and views exist
     const schemaExists = await ensureShippingSchemaExists()
@@ -259,7 +264,8 @@ export async function seedShippingDashboard(packageCount = 20, shippingCount = 3
 export async function seedAssetEmbeddings(userId: string, count = 50) {
   const supabase = await createServerSupabaseClient()
 
-  const targetUserId = userId || process.env.SEED_USER_ID || "00000000-0000-0000-0000-000000000000"
+  if (!userId) throw new Error("A user id is required to seed asset embeddings")
+  const targetUserId = userId
 
   console.log(`Starting to seed ${count} asset embeddings for user ${targetUserId}...`)
 
@@ -344,7 +350,7 @@ export async function seedAssetEmbeddings(userId: string, count = 50) {
       source_type: "asset",
       source_id: assetData.asset_id,
       embedding_model: "text-embedding-ada-002",
-      vector_data: embedding,
+      vector_data: JSON.stringify(embedding),
       metadata: {
         content: assetText,
         asset_data: assetData,

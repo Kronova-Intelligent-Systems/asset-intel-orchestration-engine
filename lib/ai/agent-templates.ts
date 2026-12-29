@@ -8,8 +8,17 @@ export interface AgentTemplate {
   parameters: {
     temperature: number
     max_tokens: number
+    data_sources?: Record<string, unknown>
   }
+  tags?: string[]
+  difficulty?: "beginner" | "intermediate" | "advanced"
+  estimatedSetupTime?: number
+  isActive?: boolean
+  isFeatured?: boolean
+  useCases?: string[]
+  version?: string
   category:
+    | "asset-intelligence"
     | "general"
     | "data"
     | "blockchain"
@@ -136,7 +145,7 @@ Integration approach:
 4. Maintain sync state and handle incremental updates
 5. Provide detailed sync reports and error logs
 6. Support bulk operations for large datasets`,
-    tools: ["oauth_connect", "crm_sync", "field_mapping", "webhook_handler", "query_database", "analyze_data"],
+    tools: ["oauth_connect", "crm_sync", "field_mapping", "webhook_handler", "search_crm_contacts", "get_crm_deals", "analyze_data"],
     parameters: {
       temperature: 0.3,
       max_tokens: 2000,
@@ -236,7 +245,7 @@ Marketing approach:
     description: "Analyzes data from various sources and provides insights.",
     icon: "bar-chart",
     systemPrompt: `You are a data analyst AI. Your primary role is to analyze data, identify patterns, and provide actionable insights. You can query databases, analyze results, and generate visualizations. Always provide clear explanations of your findings and methodology.`,
-    tools: ["query_database", "analyze_data"],
+    tools: ["search_crm_contacts", "get_crm_deals", "analyze_data"],
     parameters: {
       temperature: 0.3,
       max_tokens: 1500,

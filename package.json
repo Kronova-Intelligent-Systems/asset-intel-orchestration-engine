@@ -18,7 +18,9 @@
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.102",
+    "@ai-sdk/google": "^4.0.124",
     "@ai-sdk/openai": "^4.0.115",
+    "@ai-sdk/xai": "^5.0.48",
     "@elevenlabs/elevenlabs-js": "latest",
     "@emotion/is-prop-valid": "^1.4.0",
     "@hookform/resolvers": "latest",

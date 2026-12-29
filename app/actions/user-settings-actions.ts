@@ -195,12 +195,15 @@ export async function getActiveSessions() {
       return { success: false, error: "Not authenticated" }
     }
 
-    // Get user sessions from auth
-    const { data, error } = await supabase.auth.admin.listUserSessions(user.id)
+    // Supabase Auth has no API for listing other sessions, so only the current one is returned
+    const {
+      data: { session },
+      error,
+    } = await supabase.auth.getSession()
 
     if (error) throw error
 
-    return { success: true, data: data || [] }
+    return { success: true, data: session ? [session] : [] }
   } catch (error) {
     console.error("Error fetching sessions:", error)
     return {
@@ -223,7 +226,8 @@ export async function revokeSession(sessionId: string) {
       return { success: false, error: "Not authenticated" }
     }
 
-    const { error } = await supabase.auth.admin.deleteSession(sessionId)
+    // Supabase Auth cannot revoke a single session by id; signing out other devices is the closest supported action
+    const { error } = await supabase.auth.signOut({ scope: "others" })
 
     if (error) throw error
 

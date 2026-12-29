@@ -1,6 +1,9 @@
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { WifiOff } from "lucide-react"
+import { privatePageMetadata } from "@/lib/seo"
+
+export const metadata = privatePageMetadata("Offline")
 
 export default function OfflinePage() {
   return (

@@ -22,6 +22,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { AIWorkflowExample } from "./ai-workflow-example"
 import { Play, Pause, Settings, Plus, GitBranch, Clock, CheckCircle, Edit, Trash2, Loader2 } from "lucide-react"
 import { useToast } from "@/components/ui/use-toast"
+import { useLearningLayerSettings } from "@/lib/hooks/use-learning-layer-settings"
 import {
   createWorkflow,
   updateWorkflow,
@@ -62,6 +63,7 @@ export function AIWorkflowsList({ workflows, user }: AIWorkflowsListProps) {
   const [includeLearningData, setIncludeLearningData] = useState(false)
   const [selectedDataStreams, setSelectedDataStreams] = useState<string[]>([])
   const [saveToLearning, setSaveToLearning] = useState(false)
+  const { settings: learningSettings } = useLearningLayerSettings()
   const [formData, setFormData] = useState({
     name: "",
     description: "",
@@ -274,8 +276,12 @@ export function AIWorkflowsList({ workflows, user }: AIWorkflowsListProps) {
       if (result.success) {
         setExecutionResult(result.data)
 
-        if (saveToLearning && result.data) {
+        if ((saveToLearning || learningSettings.autoSave) && result.data) {
           const learningResult = await saveWorkflowToLearningLayer({
+            workflowId: selectedWorkflow.id,
+            workflowName: selectedWorkflow.name,
+            executionResult: result.data,
+            userId: user.id,
             name: `Workflow Execution: ${selectedWorkflow.name}`,
             description: `Execution of workflow ${selectedWorkflow.name}`,
             executionType: "workflow",
@@ -294,7 +300,12 @@ export function AIWorkflowsList({ workflows, user }: AIWorkflowsListProps) {
             tags: ["workflow", selectedWorkflow.name, ...selectedTables, ...selectedEndpoints],
           })
 
-          if (learningResult.success) {
+          if ("skipped" in learningResult && learningResult.skipped) {
+            toast({
+              title: "Not saved to Learning Layer",
+              description: learningResult.reason,
+            })
+          } else if (learningResult.success) {
             toast({
               title: "Saved to Learning Layer",
               description: "This execution has been saved for future AI optimization.",
@@ -340,8 +351,7 @@ export function AIWorkflowsList({ workflows, user }: AIWorkflowsListProps) {
         workflowName: selectedWorkflow.name,
         executionResult: executionResult,
         userId: user.id,
-        // Include AI model from selected workflow for learning layer context
-        ai_model: selectedWorkflow.ai_model,
+        executionInput: { ai_model: selectedWorkflow.ai_model },
       })
 
       if (result.success) {

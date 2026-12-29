@@ -113,6 +113,14 @@ export function ComprehensiveAssetDialog({
     }))
   }
 
+  const splitList = (value: unknown): string[] =>
+    typeof value === "string"
+      ? value
+          .split(",")
+          .map((item) => item.trim())
+          .filter(Boolean)
+      : (value as string[])
+
   const parseJSONField = (value: string, fallback: any = {}) => {
     if (!value || value.trim() === "") return fallback
     try {
@@ -191,20 +199,8 @@ export function ComprehensiveAssetDialog({
           typeof assetForm.maintenance_schedule === "string"
             ? parseJSONField(assetForm.maintenance_schedule, [])
             : assetForm.maintenance_schedule,
-        sensors:
-          typeof assetForm.sensors === "string"
-            ? assetForm.sensors
-                .split(",")
-                .map((s) => s.trim())
-                .filter(Boolean)
-            : assetForm.sensors,
-        special_tools:
-          typeof assetForm.special_tools === "string"
-            ? assetForm.special_tools
-                .split(",")
-                .map((s) => s.trim())
-                .filter(Boolean)
-            : assetForm.special_tools,
+        sensors: splitList(assetForm.sensors),
+        special_tools: splitList(assetForm.special_tools),
       }
 
       const result = await createAsset(processedForm)

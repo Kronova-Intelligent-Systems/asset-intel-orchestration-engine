@@ -61,7 +61,7 @@ export function EmbeddingsSettings({ userId, embeddingModels, currentSettings, r
     if (settings.autoEmbedFileTypes.includes(fileType)) {
       setSettings({
         ...settings,
-        autoEmbedFileTypes: settings.autoEmbedFileTypes.filter((type) => type !== fileType),
+        autoEmbedFileTypes: settings.autoEmbedFileTypes.filter((type: string) => type !== fileType),
       })
     } else {
       setSettings({

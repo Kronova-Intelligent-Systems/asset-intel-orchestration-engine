@@ -7,7 +7,8 @@
  */
 
 import { lookup as dnsLookup } from "node:dns/promises"
-import { isIP } from "node:net"
+import { request as httpsRequest } from "node:https"
+import { isIP, type LookupFunction } from "node:net"
 
 export const PUSH_EVENTS = ["status_update", "artifact_update"] as const
 export type PushEvent = (typeof PUSH_EVENTS)[number]
@@ -83,8 +84,19 @@ function isBlockedAddress(address: string): boolean {
   return isIP(address) === 6 ? isBlockedIPv6(address) : isBlockedIPv4(address)
 }
 
-/** Throws PushUrlError unless the URL is safe for the server to call. Returns the parsed URL. */
-export async function validatePushUrl(raw: unknown, deps: PushDeps = {}): Promise<URL> {
+export interface ResolvedPushUrl {
+  url: URL
+  /** The validated address the connection must be made to. */
+  address: string
+  family: 4 | 6
+}
+
+/**
+ * Throws PushUrlError unless the URL is safe for the server to call. Returns the URL together with
+ * the address that was checked, so the caller can connect to that exact address. Resolving the
+ * hostname a second time at connect time would let a DNS record change between check and use.
+ */
+export async function resolvePushUrl(raw: unknown, deps: PushDeps = {}): Promise<ResolvedPushUrl> {
   if (typeof raw !== "string" || raw.length === 0 || raw.length > MAX_URL_LENGTH) {
     throw new PushUrlError(`Push notification url must be a string of at most ${MAX_URL_LENGTH} characters`)
   }
@@ -110,7 +122,8 @@ export async function validatePushUrl(raw: unknown, deps: PushDeps = {}): Promis
     addresses = [host]
   } else {
     try {
-      addresses = (await (deps.lookup ?? dnsLookup)(host, { all: true })).map((entry) => entry.address)
+      const resolveAll: NonNullable<PushDeps["lookup"]> = deps.lookup ?? ((name, options) => dnsLookup(name, options))
+      addresses = (await resolveAll(host, { all: true })).map((entry) => entry.address)
     } catch {
       throw new PushUrlError(`Push notification hostname ${host} does not resolve`)
     }
@@ -120,7 +133,67 @@ export async function validatePushUrl(raw: unknown, deps: PushDeps = {}): Promis
   if (addresses.some(isBlockedAddress)) {
     throw new PushUrlError("Push notification url resolves to a private or reserved address")
   }
-  return url
+  return { url, address: addresses[0], family: isIP(addresses[0]) === 6 ? 6 : 4 }
+}
+
+export async function validatePushUrl(raw: unknown, deps: PushDeps = {}): Promise<URL> {
+  return (await resolvePushUrl(raw, deps)).url
+}
+
+/**
+ * POSTs to a URL that resolvePushUrl approved, connecting straight to the validated address
+ * while keeping the hostname for TLS verification and the Host header. Redirects are never followed.
+ */
+export function postPinned(
+  resolved: ResolvedPushUrl,
+  headers: Record<string, string>,
+  body: string,
+  timeoutMs = DELIVERY_TIMEOUT_MS,
+): Promise<{ status: number }> {
+  const { url, address, family } = resolved
+  const host = url.hostname.replace(/^\[|\]$/g, "")
+
+  const lookup: LookupFunction = (_hostname, options, callback) => {
+    if (options.all) callback(null, [{ address, family }])
+    else callback(null, address, family)
+  }
+
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      const timeout = new Error("timeout")
+      timeout.name = "TimeoutError"
+      request.destroy(timeout)
+    }, timeoutMs)
+
+    const request = httpsRequest(
+      {
+        hostname: host,
+        port: url.port || 443,
+        path: `${url.pathname}${url.search}`,
+        method: "POST",
+        headers: { ...headers, Host: url.host, "Content-Length": String(Buffer.byteLength(body)) },
+        servername: isIP(host) ? undefined : host,
+        lookup,
+      },
+      (response) => {
+        response.on("data", () => undefined)
+        response.on("end", () => {
+          clearTimeout(timer)
+          resolve({ status: response.statusCode ?? 0 })
+        })
+        response.on("error", (error) => {
+          clearTimeout(timer)
+          reject(error)
+        })
+      },
+    )
+
+    request.on("error", (error) => {
+      clearTimeout(timer)
+      reject(error)
+    })
+    request.end(body)
+  })
 }
 
 function buildHeaders(target: PushTarget, event: PushEvent): Record<string, string> {
@@ -150,15 +223,21 @@ export async function deliverPush(
   deps: PushDeps = {},
 ): Promise<PushDeliveryResult> {
   try {
-    const url = await validatePushUrl(target.url, deps)
-    const response = await (deps.fetch ?? fetch)(url, {
-      method: "POST",
-      headers: buildHeaders(target, event),
-      body: JSON.stringify(payload),
-      redirect: "manual",
-      signal: AbortSignal.timeout(DELIVERY_TIMEOUT_MS),
-    })
-    return { ok: response.status >= 200 && response.status < 300, status: String(response.status) }
+    const resolved = await resolvePushUrl(target.url, deps)
+    const headers = buildHeaders(target, event)
+    const body = JSON.stringify(payload)
+    const status = deps.fetch
+      ? (
+          await deps.fetch(resolved.url, {
+            method: "POST",
+            headers,
+            body,
+            redirect: "manual",
+            signal: AbortSignal.timeout(DELIVERY_TIMEOUT_MS),
+          })
+        ).status
+      : (await postPinned(resolved, headers, body)).status
+    return { ok: status >= 200 && status < 300, status: String(status) }
   } catch (error) {
     if (error instanceof PushUrlError) return { ok: false, status: `blocked: ${error.message}`.slice(0, 200) }
     const timedOut = error instanceof Error && error.name === "TimeoutError"

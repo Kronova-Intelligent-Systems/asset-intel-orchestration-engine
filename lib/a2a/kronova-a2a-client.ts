@@ -258,6 +258,12 @@ export class A2AError extends Error {
   }
 }
 
+/** Database error text can name tables, columns and constraints, so it is logged and callers only see the operation code. */
+function storageFailure(cause: { message: string }, code: string): A2AError {
+  console.error(`[A2A] ${code}:`, cause.message)
+  return new A2AError("The request could not be completed", code)
+}
+
 export class TaskNotFoundError extends A2AError {
   constructor(taskId: string) {
     super(`Task not found: ${taskId}`, "TASK_NOT_FOUND", { taskId })
@@ -360,7 +366,7 @@ export class KronovaA2AClient {
       .select()
       .single()
 
-    if (error) throw new A2AError(error.message, "CREATE_AGENT_CARD_FAILED")
+    if (error) throw storageFailure(error, "CREATE_AGENT_CARD_FAILED")
 
     return {
       ...card,
@@ -399,7 +405,7 @@ export class KronovaA2AClient {
       .eq("is_public", true)
       .eq("is_active", true)
 
-    if (error) throw new A2AError(error.message, "LIST_AGENT_CARDS_FAILED")
+    if (error) throw storageFailure(error, "LIST_AGENT_CARDS_FAILED")
 
     return (data || []).map(this.mapDbToAgentCard)
   }
@@ -447,7 +453,7 @@ export class KronovaA2AClient {
       .select()
       .single()
 
-    if (taskError) throw new A2AError(taskError.message, "CREATE_TASK_FAILED")
+    if (taskError) throw storageFailure(taskError, "CREATE_TASK_FAILED")
 
     if (pushConfig) {
       const { error: pushError } = await this.supabase.from("a2a_push_notification_configs").insert({
@@ -457,7 +463,7 @@ export class KronovaA2AClient {
         authentication: pushConfig.authentication,
         events_to_send: pushConfig.eventsToSend,
       })
-      if (pushError) throw new A2AError(pushError.message, "SET_PUSH_CONFIG_FAILED")
+      if (pushError) throw storageFailure(pushError, "SET_PUSH_CONFIG_FAILED")
     }
 
     // Create message in database
@@ -475,7 +481,7 @@ export class KronovaA2AClient {
         extensions: request.message.extensions,
       })
 
-    if (msgError) throw new A2AError(msgError.message, "CREATE_MESSAGE_FAILED")
+    if (msgError) throw storageFailure(msgError, "CREATE_MESSAGE_FAILED")
 
     // Log to AI request logs for Kronova analytics
     await this.logA2ARequest(taskId, contextId, request)
@@ -553,7 +559,7 @@ export class KronovaA2AClient {
 
     const { data, error, count } = await query
 
-    if (error) throw new A2AError(error.message, "LIST_TASKS_FAILED")
+    if (error) throw storageFailure(error, "LIST_TASKS_FAILED")
 
     const tasks = await Promise.all(
       (data || []).map(async (t) => {
@@ -609,7 +615,7 @@ export class KronovaA2AClient {
       .select()
       .single()
 
-    if (error) throw new A2AError(error.message, "CANCEL_TASK_FAILED")
+    if (error) throw storageFailure(error, "CANCEL_TASK_FAILED")
 
     this.queuePushNotification(existing.id, request.taskId, "status_update")
     return this.mapDbToTask(data)
@@ -631,7 +637,7 @@ export class KronovaA2AClient {
       .select()
       .single()
 
-    if (error) throw new A2AError(error.message, "UPDATE_TASK_STATUS_FAILED")
+    if (error) throw storageFailure(error, "UPDATE_TASK_STATUS_FAILED")
 
     this.queuePushNotification(data.id, taskId, "status_update")
     return this.mapDbToTask(data)
@@ -667,7 +673,7 @@ export class KronovaA2AClient {
       .select()
       .single()
 
-    if (error) throw new A2AError(error.message, "ADD_ARTIFACT_FAILED")
+    if (error) throw storageFailure(error, "ADD_ARTIFACT_FAILED")
 
     this.queuePushNotification(task.id, taskId, "artifact_update")
     return artifact
@@ -780,7 +786,7 @@ export class KronovaA2AClient {
       )
       .select()
       .single()
-    if (error) throw new A2AError(error.message, "SET_PUSH_CONFIG_FAILED")
+    if (error) throw storageFailure(error, "SET_PUSH_CONFIG_FAILED")
 
     return this.mapDbToPushConfig(taskId, data)
   }
@@ -792,7 +798,7 @@ export class KronovaA2AClient {
       .select("*")
       .eq("task_id", task.id)
       .order("created_at", { ascending: true })
-    if (error) throw new A2AError(error.message, "LIST_PUSH_CONFIGS_FAILED")
+    if (error) throw storageFailure(error, "LIST_PUSH_CONFIGS_FAILED")
     return (data || []).map((row: any) => this.mapDbToPushConfig(taskId, row))
   }
 
@@ -811,7 +817,7 @@ export class KronovaA2AClient {
       .eq("task_id", task.id)
       .eq("config_id", configId)
       .select("id")
-    if (error) throw new A2AError(error.message, "DELETE_PUSH_CONFIG_FAILED")
+    if (error) throw storageFailure(error, "DELETE_PUSH_CONFIG_FAILED")
     if (!data || data.length === 0) throw new PushConfigNotFoundError(taskId, configId)
   }
 

@@ -85,22 +85,25 @@ export function SuiNFTMintModal({ profile }: SuiNFTMintModalProps) {
 
       // Execute the transaction
       signAndExecute(
-        {
-          transaction,
-          options: {
-            showEffects: true,
-            showEvents: true,
-            showObjectChanges: true,
-          },
-        },
+        { transaction },
         {
           onSuccess: async (result) => {
             console.log("Transaction successful:", result)
 
-            // Extract the created NFT object ID from the transaction effects
-            const createdObjects = result.effects?.created
-            const nftObject = createdObjects?.find((obj) => obj.owner && typeof obj.owner === "object")
-            const objectId = nftObject?.reference?.objectId
+            // The wallet only returns the digest, so look up the created NFT object on-chain
+            let objectId: string | undefined
+            try {
+              const details = await suiClient.waitForTransaction({
+                digest: result.digest,
+                options: { showObjectChanges: true },
+              })
+              const createdNft = details.objectChanges?.find(
+                (change) => change.type === "created" && change.objectType.includes("::business_card_nft::"),
+              )
+              objectId = createdNft && createdNft.type === "created" ? createdNft.objectId : undefined
+            } catch (lookupError) {
+              console.error("Failed to look up minted NFT object:", lookupError)
+            }
 
             toast({
               title: "NFT Minted Successfully! 🎉",

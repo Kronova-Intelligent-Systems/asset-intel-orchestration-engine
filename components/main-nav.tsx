@@ -16,10 +16,12 @@ interface MainNavProps {
   }[]
 }
 
+type NavItem = NonNullable<MainNavProps["items"]>[number]
+
 export function MainNav({ items }: MainNavProps) {
   const pathname = usePathname()
 
-  const navItems = [
+  const navItems: NavItem[] = [
     {
      title: "Home",
      href: "/",

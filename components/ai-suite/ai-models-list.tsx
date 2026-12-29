@@ -6,9 +6,9 @@ import { Badge } from "@/components/ui/badge"
 interface AIModel {
   id: string
   name: string
-  description: string
+  description: string | null
   provider: string
-  cost_per_1k_tokens?: number
+  cost_per_1k_tokens?: number | null
   model_id: string
   capabilities: string[]
 }

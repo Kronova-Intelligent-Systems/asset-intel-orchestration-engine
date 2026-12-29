@@ -530,7 +530,9 @@ function TechnicalCapabilities() {
                 activeCapability === index ? "bg-white/20" : "bg-tech-green/20",
               )}
             >
-              <capability.icon className={activeCapability === index ? "text-white" : "text-tech-green"} />
+              {React.cloneElement(capability.icon, {
+                className: activeCapability === index ? "h-6 w-6 text-white" : "h-6 w-6 text-tech-green",
+              })}
             </div>
             <h4 className="font-medium">{capability.title}</h4>
             <p className={cn("text-sm mt-1", activeCapability === index ? "text-white/80" : "text-gray-400")}>

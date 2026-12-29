@@ -1,6 +1,12 @@
 import { AIClient, type AIProvider } from "./ai-client"
 import { registerKronovaProprietaryTools } from "./kronova-proprietary-tools"
 import { recordTokenUsage } from "@/lib/stripe/metering"
+import {
+  LearningLayerSystem,
+  EMPTY_CROSS_AGENT_CONTEXT,
+  type CrossAgentContext,
+  type CrossAgentSource,
+} from "./learning-layer-system"
 
 // Define the tool interface
 export interface Tool {
@@ -19,8 +25,10 @@ export interface AgentExecutionOptions {
   maxIterations?: number
   timeoutMs?: number
   verbose?: boolean
-  /** User ID for billing metering. Required to send Stripe meter events. */
+  /** User ID for billing metering. Required to send Stripe meter events. Also scopes learning layer retrieval. */
   userId?: string
+  /** Ask for similar saved runs from the user's other agents and workflows. Needs userId and is subject to their learning layer settings. */
+  useLearning?: boolean
 }
 
 // Define the agent execution result
@@ -39,6 +47,8 @@ export interface AgentExecutionResult {
     total: number
   }
   elapsedMs: number
+  /** Saved runs from other agents and workflows that were added to this run's prompt. */
+  learning?: { used: number; sources: CrossAgentSource[] }
 }
 
 // Agent system class
@@ -210,7 +220,10 @@ export class AgentSystem {
         }
 
         // Simple first-fit algorithm
-        const packagingSolution = {
+        const packagingSolution: {
+          packages_used: Array<{ package_id: any; items: any[] }>
+          unassigned_items: any[]
+        } = {
           packages_used: [],
           unassigned_items: [],
         }
@@ -593,7 +606,7 @@ export class AgentSystem {
               })
               break
             case "transaction":
-              result = await suiClient.getTransaction({
+              result = await suiClient.getTransactionBlock({
                 digest: params.id,
                 options: {
                   showEffects: true,
@@ -610,9 +623,7 @@ export class AgentSystem {
                   showDisplay: true,
                 },
                 limit: params.options?.limit || 10,
-                cursor: params.options?.offset
-                  ? { txDigest: "", objectId: "", version: params.options.offset }
-                  : undefined,
+                cursor: params.options?.cursor ?? undefined,
               })
               break
             case "nft":
@@ -744,7 +755,7 @@ export class AgentSystem {
             case "metadata":
               analysis = {
                 total_nfts: nfts.length,
-                metadata_completeness: nfts.map((nft) => ({
+                metadata_completeness: nfts.map((nft: any) => ({
                   id: nft.id,
                   object_id: nft.object_id,
                   completeness: {
@@ -772,7 +783,7 @@ export class AgentSystem {
   // Helper methods for data analysis
   private generateDataSummary(data: any[]): any {
     // Simple summary statistics
-    const summary = {
+    const summary: { count: number; fields: Record<string, any> } = {
       count: data.length,
       fields: {},
     }
@@ -1361,6 +1372,15 @@ export class AgentSystem {
       // Use the proper getAIClient method to ensure provider is configured
       const aiClient = await this.getAIClient(provider, modelName)
 
+      const learning: CrossAgentContext =
+        userId && this.supabase
+          ? await new LearningLayerSystem(this.supabase).buildCrossAgentContext(query, userId, {
+              requested: options.useLearning,
+            })
+          : EMPTY_CROSS_AGENT_CONTEXT
+      const systemPrompt = learning.text ? `${agent.system_prompt}\n\n${learning.text}` : agent.system_prompt
+      const learningSummary = learning.sources.length > 0 ? { used: learning.sources.length, sources: learning.sources } : undefined
+
       const toolCalls: Array<{ tool: string; params: Record<string, any>; result: any }> = []
       let currentQuery = query
       let iterations = 0
@@ -1375,7 +1395,7 @@ export class AgentSystem {
 
         // Prepare messages for the AI model
         const messages = [
-          { role: "system", content: agent.system_prompt },
+          { role: "system", content: systemPrompt },
           { role: "user", content: currentQuery },
         ]
 
@@ -1415,11 +1435,13 @@ export class AgentSystem {
           for (const toolCall of toolCallsFromResponse) {
             const tool = this.tools.get(toolCall.function.name)
             if (tool) {
+              let toolParams: Record<string, any> = {}
               try {
-                const toolResult = await tool.execute(toolCall.function.arguments)
+                toolParams = JSON.parse(toolCall.function.arguments || "{}")
+                const toolResult = await tool.execute(toolParams)
                 toolCalls.push({
                   tool: toolCall.function.name,
-                  params: toolCall.function.arguments,
+                  params: toolParams,
                   result: toolResult,
                 })
 
@@ -1430,8 +1452,8 @@ export class AgentSystem {
                 console.error(`[AgentSystem] Tool execution error:`, toolError)
                 toolCalls.push({
                   tool: toolCall.function.name,
-                  params: toolCall.function.arguments,
-                  result: { error: toolError.message },
+                  params: toolParams,
+                  result: { error: toolError instanceof Error ? toolError.message : String(toolError) },
                 })
               }
             }
@@ -1463,6 +1485,7 @@ export class AgentSystem {
           toolCalls,
           tokens: totalTokens,
           elapsedMs: Date.now() - startTime,
+          learning: learningSummary,
         }
       }
 
@@ -1487,10 +1510,11 @@ export class AgentSystem {
         toolCalls,
         tokens: totalTokens,
         elapsedMs: Date.now() - startTime,
+        learning: learningSummary,
       }
     } catch (error) {
       console.error(`[AgentSystem] Error executing agent ${agentId}:`, error)
-      throw new Error(`Agent execution failed: ${error.message}`)
+      throw new Error(`Agent execution failed: ${error instanceof Error ? error.message : String(error)}`)
     }
   }
 

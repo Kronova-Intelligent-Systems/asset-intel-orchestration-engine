@@ -57,7 +57,25 @@ export async function createAPIKey(
     }
 
     // Generate the API key
-    const apiKey = generateAPIKey()
+    if (typeof name !== "string" || !name.trim() || name.length > 100) {
+    return { error: "Name must be between 1 and 100 characters" }
+  }
+  if (
+    expiresInDays !== undefined &&
+    (!Number.isInteger(expiresInDays) || expiresInDays < 1 || expiresInDays > 3650)
+  ) {
+    return { error: "Expiration must be a whole number of days between 1 and 3650" }
+  }
+  if (
+    scopes !== undefined &&
+    (!Array.isArray(scopes) ||
+      scopes.length > 50 ||
+      !scopes.every((s) => typeof s === "string" && /^[A-Za-z0-9_:*.-]{1,100}$/.test(s)))
+  ) {
+    return { error: "Invalid scopes" }
+  }
+
+  const apiKey = generateAPIKey()
     const keyHash = await hashAPIKey(apiKey)
     const keyPrefix = getKeyPrefix(apiKey)
 
@@ -349,9 +367,7 @@ export async function rotateAPIKey(keyId: string) {
     const newKeyPrefix = getKeyPrefix(newApiKey)
 
     // Delete old key and create new one with same properties
-    await supabase.rpc("delete_api_key", { p_key_id: keyId })
-
-    const { data, error } = await supabase.rpc("create_api_key", {
+const { data, error } = await supabase.rpc("create_api_key", {
       p_user_id: user.id,
       p_name: existingKey.name,
       p_key_prefix: newKeyPrefix,
@@ -365,7 +381,12 @@ export async function rotateAPIKey(keyId: string) {
       return { error: "Failed to rotate API key" }
     }
 
-    return { data: { ...(data[0] || {}), key: newApiKey } }
+    const { error: deleteError } = await supabase.rpc("delete_api_key", { p_key_id: keyId })
+  if (deleteError) {
+    console.error("Error removing rotated API key:", deleteError)
+  }
+
+  return { data: { ...(data[0] || {}), key: newApiKey } }
   } catch (error) {
     console.error("Error in rotateAPIKey:", error)
     return { error: "An error occurred while rotating the API key" }

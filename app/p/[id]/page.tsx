@@ -24,10 +24,11 @@ export default function PublicProfilePage({ params }: { params: Promise<{ id: st
 
   useEffect(() => {
     if (!resolvedParams) return
+    const profileId = resolvedParams.id
 
     async function fetchProfile() {
       try {
-        console.log("Fetching profile with public_id:", resolvedParams.id)
+        console.log("Fetching profile with public_id:", profileId)
 
         // Query the column-limited public view instead of the profiles table directly,
         // so this page can never receive sensitive fields (stripe_customer_id, waddress,
@@ -35,7 +36,7 @@ export default function PublicProfilePage({ params }: { params: Promise<{ id: st
         const { data, error } = await supabase
           .from("public_profile_cards")
           .select("*")
-          .eq("public_id", resolvedParams.id)
+          .eq("public_id", profileId)
           .single()
 
         if (error) {
@@ -44,7 +45,7 @@ export default function PublicProfilePage({ params }: { params: Promise<{ id: st
         }
 
         if (!data) {
-          console.error("Profile not found with public_id:", resolvedParams.id)
+          console.error("Profile not found with public_id:", profileId)
           throw new Error("Profile not found")
         }
 

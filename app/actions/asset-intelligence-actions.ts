@@ -27,10 +27,11 @@ import {
 } from "@/lib/schemas/asset-intelligence"
 import * as z from "zod"
 import { AssetIntelligenceSystem } from "@/lib/asset-intelligence/asset-system"
-import { AIClient } from "@/lib/ai/ai-client"
+import { AIClient, type AIProvider } from "@/lib/ai/ai-client"
+import { LearningLayerSystem } from "@/lib/ai/learning-layer-system"
 import { recordTokenUsage } from "@/lib/stripe/metering"
 
-async function createAssetIntelligenceSystem(supabase) {
+async function createAssetIntelligenceSystem(supabase: any) {
   return new AssetIntelligenceSystem(supabase)
 }
 
@@ -328,7 +329,7 @@ export async function getAssets(filters?: AssetFilter) {
 }
 
 // Asset Lifecycle Event Operations
-export async function createAssetLifecycleEvent(formData: CreateAssetLifecycleEvent) {
+export async function createAssetLifecycleEvent(formData: z.input<typeof createAssetLifecycleEventSchema>) {
   const supabase = await createServerSupabaseClient()
 
   try {
@@ -994,15 +995,18 @@ export async function executeAgent({
       agent.system_prompt ||
       `You are ${agent.name}, an asset intelligence agent specializing in analyzing and optimizing physical and digital assets.`
 
+    const learning = await new LearningLayerSystem(supabase).buildCrossAgentContext(prompt, user.id, {
+      requested: includeLearningData,
+    })
+
     const fullPrompt = `${systemPrompt}
 
 User Request: ${prompt}
 ${assetContext}
-
+${learning.text ? `\n${learning.text}\n` : ""}
 Provide a comprehensive analysis and actionable recommendations based on the asset data and insights provided.`
 
     // Execute using AI client
-    const aiClient = new AIClient()
     const startTime = Date.now()
 
     let finalResponse = ""
@@ -1012,20 +1016,36 @@ Provide a comprehensive analysis and actionable recommendations based on the ass
       // Use the agent's configured model or default to gpt-4
       const modelId = agent.model_id || "openai/gpt-4o-mini"
 
+      const [providerPrefix, ...modelParts] = modelId.includes("/") ? modelId.split("/") : ["openai", modelId]
+      const providerKeys: Record<string, string | undefined> = {
+        openai: process.env.OPENAI_API_KEY,
+        anthropic: process.env.ANTHROPIC_API_KEY,
+        google: process.env.GOOGLE_API_KEY,
+        mistral: process.env.MISTRAL_API_KEY,
+        meta: process.env.META_API_KEY,
+      }
+      const providerApiKey = providerKeys[providerPrefix]
+      if (!providerApiKey) {
+        throw new Error(`No API key configured for provider: ${providerPrefix}`)
+      }
+
+      const aiClient = new AIClient(providerPrefix as AIProvider, providerApiKey, modelParts.join("/"))
+
       const completion = await aiClient.createChatCompletion({
-        model: modelId,
+        model: modelParts.join("/"),
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: fullPrompt },
         ],
         temperature: agent.parameters?.temperature || 0.7,
-        maxTokens: agent.parameters?.max_tokens || 1000,
+        max_tokens: agent.parameters?.max_tokens || 1000,
       })
 
-      finalResponse = completion.content || "No response generated"
+      const completionMessage = completion.choices[0]?.message
+      finalResponse = completionMessage?.content || "No response generated"
 
-      if (completion.toolCalls && completion.toolCalls.length > 0) {
-        toolCalls.push(...completion.toolCalls)
+      if (completionMessage?.tool_calls && completionMessage.tool_calls.length > 0) {
+        toolCalls.push(...completionMessage.tool_calls)
       }
 
       // Meter token usage — fire-and-forget, must not block or throw
@@ -1069,6 +1089,7 @@ This is a fallback response due to AI model unavailability. Please check your AP
       elapsedMs,
       iterations: 1,
       assetInsights: assetInsights.length > 0 ? assetInsights : undefined,
+      learning: learning.sources.length > 0 ? { used: learning.sources.length, sources: learning.sources } : undefined,
     }
 
     console.log("[v0] Agent execution completed successfully")
@@ -1307,7 +1328,7 @@ export async function executeWorkflow(workflowId: string, input: any) {
 // Agent Update Operations
 export async function updateAgent(formData: {
   id: string
-  user_id: string
+  user_id?: string
   name?: string
   description?: string
   system_prompt?: string

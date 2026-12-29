@@ -64,7 +64,7 @@ export function DataSourcesClient() {
   // Update connection mutation
   const updateMutation = useMutation({
     mutationFn: ({ id, data }: { id: string; data: UpdateDatabaseConnectionInput }) =>
-      updateDbConnection({ id, ...data }),
+      updateDbConnection({ ...data, id }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["database-connections"] })
       setEditingConnection(null)
@@ -268,8 +268,7 @@ export function DataSourcesClient() {
                 onEdit={handleEdit}
                 onDelete={handleDelete}
                 onTest={handleTest}
-                isDeleting={deleteMutation.isPending}
-                isTesting={testMutation.isPending}
+                isTestingId={testMutation.isPending ? (testMutation.variables ?? null) : null}
               />
             </CardContent>
           </Card>
@@ -284,16 +283,16 @@ export function DataSourcesClient() {
               </CardHeader>
               <CardContent>
                 <DatabaseConnectionForm
-                  initialData={editingConnection || undefined}
+                  connection={editingConnection}
                   onSubmit={(data) => {
                     if (editingConnection) {
-                      handleUpdate(editingConnection.id, data)
+                      handleUpdate(editingConnection.id, data as UpdateDatabaseConnectionInput)
                     } else {
                       handleCreate(data as CreateDatabaseConnectionInput)
                     }
                   }}
                   onCancel={handleCloseForm}
-                  isSubmitting={createMutation.isPending || updateMutation.isPending}
+                  isLoading={createMutation.isPending || updateMutation.isPending}
                 />
               </CardContent>
             </Card>

@@ -30,9 +30,10 @@ import {
 import { useTheme } from "next-themes"
 import { useEffect, useState } from "react"
 import { AILogsDashboard } from "@/components/ai-suite/ai-logs-dashboard"
+import { StarterPackCard } from "@/components/ai-suite/starter-pack-card"
 
 interface DashboardProps {
-  user: any
+  user?: any
 }
 
 const agentDistribution = [
@@ -130,6 +131,7 @@ export function AISuiteDashboard({ user }: DashboardProps) {
         </div>
 
         <div className="space-y-4">
+          <StarterPackCard />
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}

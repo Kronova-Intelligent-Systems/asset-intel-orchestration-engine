@@ -37,7 +37,7 @@ export function SuiNFTCard({ nft }: SuiNFTCardProps) {
   )
 
   // Get display data from the NFT object if available
-  const displayData = nftObject?.data?.display?.data
+  const displayData = nftObject?.data?.display?.data as Record<string, string> | null | undefined
 
   // Determine which Sui explorer to use based on network
   const explorerBaseUrl = process.env.NEXT_PUBLIC_SUI_NETWORK?.includes("testnet")

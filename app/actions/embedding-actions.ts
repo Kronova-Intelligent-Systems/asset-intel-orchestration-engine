@@ -37,7 +37,7 @@ export async function saveEmbeddingsSettings(userId: string, settings: any) {
       user_id: userId,
       settings_type: "embeddings",
       settings: settings,
-    })
+    }, { onConflict: "user_id,settings_type" })
     .select()
 
   if (error) {

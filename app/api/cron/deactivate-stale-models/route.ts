@@ -18,7 +18,7 @@ export async function GET(request: Request) {
     const { data: inUse, error: inUseError } = await supabase.from("ai_agents").select("model_id").not("model_id", "is", null)
     if (inUseError) {
       console.error("[cron/deactivate-stale-models]", inUseError)
-      return NextResponse.json({ error: inUseError.message }, { status: 500 })
+      return NextResponse.json({ error: "Failed to read agent model usage" }, { status: 500 })
     }
     const protectedIds = [...new Set((inUse ?? []).map((row) => row.model_id as string))]
 
@@ -37,7 +37,7 @@ export async function GET(request: Request) {
 
     if (error) {
       console.error("[cron/deactivate-stale-models]", error)
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return NextResponse.json({ error: "Failed to deactivate stale models" }, { status: 500 })
     }
 
     return NextResponse.json({

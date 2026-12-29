@@ -36,13 +36,12 @@ export const metadata: Metadata = {
     canonical: "https://app.kronova.io",
   },
   title: {
-    default: "Kronova Intelligent Systems",
+    default: "Kronova | Post-Quantum Secure Agent Commerce",
     template: "%s | Kronova",
   },
   description:
-    "Kronova Asset Intelligence and Orchestration Platform is an open-source AI orchestration engine. Sign up and use it for free, fork the codebase, and connect production workloads to AetherNet QUAS and KVS for sovereign, post-quantum-secure execution.",
+    "Post-quantum secure agent commerce. Kronova lets AI agents negotiate, sign and settle payments with ML-KEM sealed mandates, ML-DSA signatures, deterministic policy enforcement and Canton settlement. Open source, free to use, and built to connect to AetherNet QUAS and KVS.",
   generator: `app.kronova.io v${getVersion().appVersion}`,
-  manifest: "/manifest.json",
   applicationName: "Kronova",
   appleWebApp: {
     capable: true,
@@ -56,64 +55,21 @@ export const metadata: Metadata = {
     type: "website",
     siteName: "Kronova Intelligent Systems",
     title: {
-      default: "Kronova Intelligent Systems",
+      default: "Kronova | Post-Quantum Secure Agent Commerce",
       template: "%s | Kronova",
     },
     description:
-      "Open-source AI asset intelligence and orchestration. Use Kronova for free, fork the codebase, and connect to AetherNet QUAS and KVS for sovereign, post-quantum-secure execution.",
+      "Post-quantum secure agent commerce. AI agents negotiate, sign and settle payments with sealed, signed mandates and Canton settlement. Open source and free to use.",
     url: "https://app.kronova.io",
-    images: [
-      {
-        url: "/images/landing/aether-ecosystem-hero.png",
-        width: 1200,
-        height: 630,
-        alt: "Kronova - Intelligent Systems",
-        type: "image/png",
-      },
-      {
-        url: "/images/landing/hero-platform-preview.png",
-        width: 1200,
-        height: 630,
-        alt: "Kronova Platform Preview - AI Business Suite",
-        type: "image/png",
-      },
-      {
-        url: "/images/landing/feature-ai-agent-network.png",
-        width: 1200,
-        height: 630,
-        alt: "AetherNet - Secure AI Agent Network",
-        type: "image/png",
-      },
-      {
-        url: "/images/landing/feature-blockchain-integration.png",
-        width: 1200,
-        height: 630,
-        alt: "AetherChain - High-Performance Rust Blockchain",
-        type: "image/png",
-      },
-      {
-        url: "/images/landing/resendit-optimization-engine.png",
-        width: 1200,
-        height: 630,
-        alt: "Kronova Optimization Engine - ROI and Sustainability Metrics",
-        type: "image/png",
-      },
-    ],
   },
   twitter: {
     card: "summary_large_image",
     title: {
-      default: "Kronova Intelligent Systems",
+      default: "Kronova | Post-Quantum Secure Agent Commerce",
       template: "%s | Kronova",
     },
     description:
-      "Open-source AI asset intelligence and orchestration. Use Kronova for free, fork the codebase, and connect to AetherNet QUAS and KVS for sovereign, post-quantum-secure execution.",
-    images: [
-      {
-        url: "/images/landing/aether-ecosystem-hero.png",
-        alt: "Kronova - ",
-      },
-    ],
+      "Post-quantum secure agent commerce. AI agents negotiate, sign and settle payments with sealed, signed mandates and Canton settlement. Open source and free to use.",
     creator: "@KronovaAI",
     site: "@KronovaAI",
   },

@@ -39,6 +39,8 @@ const ROUTE_MATCHERS = {
     "/platform",
     "/docs",
     "/demo",
+    "/support",
+    "/api/public/",
     "/track/",
     "/auth/",
   ],
@@ -48,6 +50,14 @@ const ROUTE_MATCHERS = {
 }
 
 const A2A_AGENT_CARD_PATHS = ["/.well-known/agent.json", "/.well-known/agent-card.json"]
+
+// Pages that belong in search results. Everything else (app, API, auth flows, shared links) stays noindex.
+// Keep in step with app/sitemap.ts.
+const INDEXABLE_PATHS = new Set(["/", "/platform", "/about", "/demo", "/docs", "/support", "/signup", "/login"])
+
+function isIndexablePath(pathname: string): boolean {
+  return INDEXABLE_PATHS.has(pathname)
+}
 
 /**
  * Check if route matches any pattern in a list
@@ -191,10 +201,12 @@ function handleCORSPreflight(request: NextRequest): NextResponse | null {
 /**
  * Add request context headers for downstream processing
  */
-function addRequestContext(response: NextResponse, routeType: string): NextResponse {
+function addRequestContext(response: NextResponse, routeType: string, pathname: string): NextResponse {
   response.headers.set("X-Kronova-Route-Type", routeType)
   response.headers.set("X-Kronova-Timestamp", new Date().toISOString())
-  response.headers.set("X-Robots-Tag", "noindex, nofollow")
+  if (!isIndexablePath(pathname)) {
+    response.headers.set("X-Robots-Tag", "noindex, nofollow")
+  }
 
   // Add CSP for OAuth consent pages
   if (routeType === "oauth") {
@@ -229,7 +241,7 @@ export default async function proxy(request: NextRequest) {
   const response = await updateSession(request)
 
   // Add request context
-  return addRequestContext(response, routeType)
+  return addRequestContext(response, routeType, pathname)
 }
 
 export const config = {

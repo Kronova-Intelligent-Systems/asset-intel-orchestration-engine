@@ -127,7 +127,7 @@ export class DataStreamManager {
                 },
                 (payload) => {
                   const event: StreamEvent = {
-                    id: payload.new.id,
+                    id: (payload.new as { id: string }).id,
                     type: "workflows",
                     data: payload.new,
                     timestamp: new Date().toISOString(),

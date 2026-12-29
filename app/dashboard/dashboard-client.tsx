@@ -27,12 +27,7 @@ export function DashboardClient({ user, profile, nfts, suiNfts }: DashboardClien
             <MintNFTButton
               userId={user.id}
               profileId={profile.id}
-              userData={{
-                full_name: profile.full_name,
-                company: profile.company,
-                website: profile.website,
-                avatar_url: profile.avatar_url,
-              }}
+              name={profile.full_name || "Digital Business Card"}
             />
             <ProfileShareModal
               userId={user.id}
@@ -102,7 +97,11 @@ export function DashboardClient({ user, profile, nfts, suiNfts }: DashboardClien
               ) : (
                 <div className="text-center py-8">
                   <p className="text-gray-500 mb-4">No Base NFTs minted yet</p>
-                  <MintNFTButton userId={user.id} profileId={profile.id} />
+                  <MintNFTButton
+                    userId={user.id}
+                    profileId={profile.id}
+                    name={profile.full_name || "Digital Business Card"}
+                  />
                 </div>
               )}
             </TabsContent>

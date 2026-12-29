@@ -99,14 +99,17 @@ export class AssetIntelligenceSystem {
       this.agentSystem = new AgentSystem()
     }
 
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || ""
+    const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || ""
+
     try {
-      this.workflowSystem = new WorkflowSystem(this.supabase)
+      this.workflowSystem = new WorkflowSystem(supabaseUrl, supabaseKey)
     } catch {
       this.workflowSystem = {} as WorkflowSystem
     }
 
     try {
-      this.embeddingSystem = new EmbeddingSystem(this.supabase)
+      this.embeddingSystem = new EmbeddingSystem(supabaseUrl, supabaseKey)
     } catch {
       this.embeddingSystem = {} as EmbeddingSystem
     }
@@ -421,7 +424,7 @@ export class AssetIntelligenceSystem {
       insight_data: {
         total_maintenance_costs: totalCosts,
         average_monthly_cost: avgMonthlyCost,
-        cost_to_value_ratio: (asset.current_value || 0) > 0 ? totalCosts / asset.current_value : 0,
+        cost_to_value_ratio: asset.current_value && asset.current_value > 0 ? totalCosts / asset.current_value : 0,
       },
       recommendations,
     }
@@ -561,7 +564,7 @@ export class AssetIntelligenceSystem {
     }
 
     const assetAge = (Date.now() - new Date(asset.created_at || "").getTime()) / (1000 * 60 * 60 * 24 * 365)
-    return (baseFootprint[asset.asset_type] || 100) * Math.max(1, assetAge)
+    return (baseFootprint[asset.asset_type as keyof typeof baseFootprint] || 100) * Math.max(1, assetAge)
   }
 
   private calculateCircularEconomyScore(asset: Asset, events: AssetLifecycleEvent[]): number {
@@ -606,7 +609,7 @@ export class AssetIntelligenceSystem {
       insights: await this.getAssetInsights(assetId, userId),
     }
 
-    return await this.workflowSystem.executeWorkflow(workflowId, context, userId)
+    return await this.workflowSystem.executeWorkflow(workflowId, userId, context)
   }
 
   async searchAssetsByEmbedding(query: string, userId: string): Promise<Asset[]> {

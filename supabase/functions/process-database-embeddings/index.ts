@@ -479,11 +479,16 @@ async function processEmbeddingJob(jobId: string, supabase: any) {
 function buildConnectionString(connection: any): string {
   const { connection_type, host, port, database_name, username, password } = connection
 
-  // Handle environment variable references - Using global Deno namespace
-  const effectivePassword = password?.startsWith("ENV_") ? Deno.env.get(password.substring(4)) : password
+  // Only variables with this dedicated prefix may be referenced, so a stored password can never
+  // be used to read unrelated function secrets (service-role key, API keys, ...).
+  const envName = typeof password === "string" && password.startsWith("ENV_") ? password.substring(4) : null
+  if (envName !== null && !/^DB_CONN_[A-Z0-9_]+$/.test(envName)) {
+    throw new Error("Invalid database password reference")
+  }
+  const effectivePassword = envName !== null ? Deno.env.get(envName) : password
 
-  if (password?.startsWith("ENV_") && !effectivePassword) {
-    console.warn(`Environment variable ${password.substring(4)} not found for database password`)
+  if (envName !== null && !effectivePassword) {
+    console.warn(`Environment variable ${envName} not found for database password`)
   }
 
   switch (connection_type) {
@@ -494,6 +499,24 @@ function buildConnectionString(connection: any): string {
     default:
       throw new Error(`Unsupported connection type: ${connection_type}`)
   }
+}
+
+function timingSafeEqual(a: string, b: string): boolean {
+  const encoder = new TextEncoder()
+  const left = encoder.encode(a)
+  const right = encoder.encode(b)
+  let diff = left.length ^ right.length
+  for (let i = 0; i < Math.max(left.length, right.length); i++) {
+    diff |= (left[i] ?? 0) ^ (right[i] ?? 0)
+  }
+  return diff === 0
+}
+
+function unauthorized(status: number, message: string): Response {
+  return new Response(JSON.stringify({ success: false, error: message }), {
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    status,
+  })
 }
 
 // Modern Deno 2.x HTTP server
@@ -519,10 +542,38 @@ Deno.serve(async (req: Request) => {
       },
     })
 
+    const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "")
+    if (!token) {
+      return unauthorized(401, "Authentication required")
+    }
+
+    // The server-side job queue calls with the service-role key; everyone else must be the job owner.
+    const isTrustedInternalCaller = timingSafeEqual(token, supabaseServiceKey)
+    let callerId: string | null = null
+    if (!isTrustedInternalCaller) {
+      const { data: userData, error: userError } = await supabase.auth.getUser(token)
+      if (userError || !userData.user) {
+        return unauthorized(401, "Authentication required")
+      }
+      callerId = userData.user.id
+    }
+
     const { jobId } = await req.json()
 
-    if (!jobId) {
-      throw new Error("Job ID is required in the request body")
+    if (typeof jobId !== "string" || !/^[0-9a-fA-F-]{36}$/.test(jobId)) {
+      return unauthorized(400, "A valid job ID is required in the request body")
+    }
+
+    if (!isTrustedInternalCaller) {
+      const { data: ownedJob } = await supabase
+        .from("embedding_jobs")
+        .select("id")
+        .eq("id", jobId)
+        .eq("user_id", callerId)
+        .maybeSingle()
+      if (!ownedJob) {
+        return unauthorized(403, "Access denied")
+      }
     }
 
     // Process the job

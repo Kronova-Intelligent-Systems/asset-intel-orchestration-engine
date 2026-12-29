@@ -48,11 +48,13 @@ export function ConnectionsList() {
     }
   }
 
-  const handleSyncData = async (connectionId: string) => {
+  const handleSyncData = async (connectionId: string | undefined) => {
+    if (!connectionId) return
     await syncMutation.mutateAsync(connectionId)
   }
 
-  const handleViewData = (connectionId: string) => {
+  const handleViewData = (connectionId: string | undefined) => {
+    if (!connectionId) return
     router.push(`/admin/crm/${connectionId}`)
   }
 
@@ -174,7 +176,7 @@ export function ConnectionsList() {
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         className="text-red-600 dark:text-red-400"
-                        onClick={() => setDeleteConnectionId(connection.id)}
+                        onClick={() => setDeleteConnectionId(connection.id ?? null)}
                       >
                         <Trash2 className="mr-2 h-4 w-4" />
                         Delete

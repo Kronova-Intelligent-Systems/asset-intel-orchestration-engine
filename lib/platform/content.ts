@@ -91,7 +91,7 @@ export const CAPABILITY_GROUPS: { title: string; blurb: string; items: Capabilit
     items: [
       {
         name: "Live A2A Settlement Demo",
-        href: "/ai-suite/a2a-demo",
+        href: "/demo",
         icon: Handshake,
         summary:
           "Two agents negotiate a purchase order and settle it over post-quantum sealed messages, including attack scenarios.",

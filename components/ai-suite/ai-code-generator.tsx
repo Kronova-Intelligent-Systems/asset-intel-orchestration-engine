@@ -49,12 +49,11 @@ export function AICodeGenerator({ user, aiModels }: AICodeGeneratorProps) {
         language,
         description: prompt,
         framework: framework || undefined,
-        model: selectedModel,
       })
 
       if (result.success) {
-        setGeneratedCode(result.code)
-        setExplanation(result.explanation)
+        setGeneratedCode(result.code ?? "")
+        setExplanation(result.explanation ?? "")
         setSuggestions(result.suggestions || [])
       } else {
         toast({

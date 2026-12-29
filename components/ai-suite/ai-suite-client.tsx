@@ -148,7 +148,7 @@ export function AISuiteClient({ user, aiModels, aiAgents, workflows }: AISuiteCl
           <AIWorkflowsList workflows={workflows} user={user} />
         </TabsContent>
         <TabsContent value="data-sources" className="py-4">
-          <ManagedDatabasesClient user={user} />
+          <ManagedDatabasesClient />
         </TabsContent>
       </Tabs>
     </div>

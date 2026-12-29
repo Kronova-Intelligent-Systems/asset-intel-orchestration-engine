@@ -1,5 +1,11 @@
 -- Kronova Asset Tokenization Smart Contracts for Canton Network
--- DAML 2.x compliant for privacy-preserving enterprise tokenization
+-- PURE SIMULATION. ILLUSTRATIVE SAMPLE ONLY. This file is not representative of
+-- the contracts live on the Canton Network, which are published as
+-- aethernet-core. Kronova's live Daml contracts are maintained in private
+-- repositories. This file is not built, uploaded or verified by this repository
+-- (there is no daml.yaml), and the app expects a package already deployed to a
+-- ledger you operate. Written for Daml SDK 3.4.11; DA.Finance.Types comes from
+-- the separate Daml Finance libraries and must be added as a dependency.
 
 module AssetTokenization where
 

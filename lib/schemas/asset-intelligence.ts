@@ -17,6 +17,7 @@ export const assetTypeSchema = z.enum([
   "software",
   "license",
   "intellectual_property",
+  "financial",
 ])
 
 export const assetStatusSchema = z.enum(["active", "inactive", "maintenance", "retired", "lost", "disposed", "pending"])
@@ -64,6 +65,11 @@ export const assetSchema = z.object({
   description: z.string().optional().nullable(),
   asset_type: z.string().min(1, "Asset type is required"), // Use string to accept any valid type
   category: z.string().optional().nullable(),
+  asset_class: z.string().optional().nullable(),
+  currency: z.string().optional().nullable(),
+  quantity: z.number().optional().nullable(),
+  identifiers: z.record(z.string(), z.any()).optional().nullable(),
+  financial_data: z.record(z.string(), z.any()).optional().nullable(),
   status: z.string().default("active"),
   location_id: z.string().optional().nullable(),
   current_location: z.record(z.string(), z.any()).optional().nullable(),

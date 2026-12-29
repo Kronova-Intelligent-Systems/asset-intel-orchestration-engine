@@ -262,7 +262,7 @@ export function DatabaseConnectionForm({ connection, onSubmit, onCancel, isLoadi
 
                   <div className="space-y-2">
                     <Label htmlFor="ssl_mode">SSL Mode</Label>
-                    <Select value={form.watch("ssl_mode")} onValueChange={(value) => form.setValue("ssl_mode", value)}>
+                    <Select value={form.watch("ssl_mode") ?? undefined} onValueChange={(value) => form.setValue("ssl_mode", value)}>
                       <SelectTrigger>
                         <SelectValue />
                       </SelectTrigger>

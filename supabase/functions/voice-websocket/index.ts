@@ -12,6 +12,19 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, upgrade",
 }
 
+const MAX_MESSAGE_CHARS = 1_500_000
+const MAX_BUFFERED_BYTES = 8 * 1024 * 1024
+
+// Spreading a large array into String.fromCharCode overflows the call stack, so encode in slices.
+function toBase64(bytes: Uint8Array): string {
+  let binary = ""
+  const slice = 0x8000
+  for (let i = 0; i < bytes.length; i += slice) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + slice))
+  }
+  return btoa(binary)
+}
+
 interface VoiceContext {
   contextId: string
   contextType: "agent" | "asset" | "workflow" | "analytics" | "general"
@@ -87,6 +100,7 @@ serve(async (req) => {
     const contexts = new Map<string, VoiceContext>()
     let currentContextId: string | null = null
     let audioBuffer: Uint8Array[] = []
+    let bufferedBytes = 0
     let isProcessing = false
 
     // Initialize default context
@@ -120,14 +134,25 @@ serve(async (req) => {
 
     socket.onmessage = async (event) => {
       try {
+        if (typeof event.data !== "string" || event.data.length > MAX_MESSAGE_CHARS) {
+          socket.send(JSON.stringify({ type: "error", error: "Message too large" }))
+          return
+        }
         const message: WebSocketMessage = JSON.parse(event.data)
 
         switch (message.type) {
           case "audio_chunk":
             // Buffer audio chunks
-            if (message.data && message.data.audio) {
+            if (message.data && typeof message.data.audio === "string") {
               const audioData = Uint8Array.from(atob(message.data.audio), (c) => c.charCodeAt(0))
+              if (bufferedBytes + audioData.length > MAX_BUFFERED_BYTES) {
+                audioBuffer = []
+                bufferedBytes = 0
+                socket.send(JSON.stringify({ type: "error", error: "Audio buffer limit reached; recording discarded" }))
+                break
+              }
               audioBuffer.push(audioData)
+              bufferedBytes += audioData.length
 
               // Send acknowledgment
               socket.send(
@@ -155,6 +180,7 @@ serve(async (req) => {
 
               // Clear buffer
               audioBuffer = []
+              bufferedBytes = 0
 
               // Send to processing endpoint
               socket.send(
@@ -174,7 +200,7 @@ serve(async (req) => {
                     Authorization: authHeader,
                   },
                   body: JSON.stringify({
-                    audioData: btoa(String.fromCharCode(...combinedAudio)),
+                    audioData: toBase64(combinedAudio),
                     sessionId,
                     contextId: currentContextId,
                     contextType: contexts.get(currentContextId)?.contextType,
@@ -201,7 +227,7 @@ serve(async (req) => {
                   JSON.stringify({
                     type: "error",
                     contextId: currentContextId,
-                    error: error.message,
+                    error: "Voice processing failed",
                   }),
                 )
               } finally {
@@ -277,7 +303,7 @@ serve(async (req) => {
         socket.send(
           JSON.stringify({
             type: "error",
-            error: error.message || "Failed to process message",
+            error: "Failed to process message",
           }),
         )
       }
@@ -300,7 +326,7 @@ serve(async (req) => {
     return response
   } catch (error) {
     console.error("[voice-websocket] Connection error:", error)
-    return new Response(JSON.stringify({ error: error.message }), {
+    return new Response(JSON.stringify({ error: "Could not open the voice connection" }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     })

@@ -64,7 +64,29 @@ export async function formatAssetContext(assetIds: string[], userId: string): Pr
     context += `  • Purchase Cost: ${asset.purchase_cost ? `$${asset.purchase_cost.toLocaleString()}` : "N/A"}\n`
     context += `  • Current Value: ${asset.current_value ? `$${asset.current_value.toLocaleString()}` : "N/A"}\n`
     context += `  • Purchase Date: ${asset.purchase_date ? new Date(asset.purchase_date).toLocaleDateString() : "N/A"}\n`
-    context += `  • Depreciation Rate: ${asset.depreciation_rate ? `${asset.depreciation_rate}%` : "N/A"}\n\n`
+    context += `  • Depreciation Rate: ${asset.depreciation_rate ? `${asset.depreciation_rate}%` : "N/A"}\n`
+    context += `  • Currency: ${asset.currency || "USD"} (value fields are denominated in this currency)\n`
+    context += `  • Asset Class: ${asset.asset_class || "Not classified"}\n`
+    if (asset.quantity !== null && asset.quantity !== undefined) {
+      context += `  • Quantity Held: ${asset.quantity} (Current Value is the total position value, not a unit price)\n`
+    }
+    context += `\n`
+
+    const identifiers = (typeof asset.identifiers === "string" ? JSON.parse(asset.identifiers) : asset.identifiers) ?? {}
+    if (Object.keys(identifiers).length > 0) {
+      context += `🏷️ MARKET & ON-CHAIN IDENTIFIERS:\n`
+      Object.entries(identifiers).forEach(([key, value]) => {
+        context += `  • ${key}: ${value}\n`
+      })
+      context += `\n`
+    }
+
+    const financialData =
+      (typeof asset.financial_data === "string" ? JSON.parse(asset.financial_data) : asset.financial_data) ?? {}
+    if (Object.keys(financialData).length > 0) {
+      context += `🏦 VALUATION, INCOME, CUSTODY & ACCOUNT DATA:\n`
+      context += `  ${JSON.stringify(financialData, null, 2)}\n\n`
+    }
 
     // Location Data (Fields 12-13)
     context += `📍 LOCATION:\n`

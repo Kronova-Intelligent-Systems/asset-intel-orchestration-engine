@@ -1,6 +1,7 @@
-# Allow all crawlers
 User-agent: *
 Allow: /
+Disallow: /api/
+Disallow: /ai-suite/
+Disallow: /admin/
 
-# Sitemap location
-Sitemap: https://app.resend-it.com/sitemap.xml
+Sitemap: https://app.kronova.io/sitemap.xml

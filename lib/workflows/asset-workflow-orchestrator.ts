@@ -61,9 +61,9 @@ export interface WorkflowOrchestrationContext extends WorkflowContext {
 
 export class AssetWorkflowOrchestrator extends WorkflowSystem {
   private assetSystem: AssetIntelligenceSystem
-  private agentSystem: AgentSystem
-  private embeddingSystem: EmbeddingSystem
-  private supabase: any
+  protected agentSystem: AgentSystem
+  protected embeddingSystem: EmbeddingSystem
+  protected supabase: any
   private activeTriggers: Map<string, AssetWorkflowTrigger> = new Map()
   private runningWorkflows: Map<string, WorkflowOrchestrationContext> = new Map()
 
@@ -73,9 +73,9 @@ export class AssetWorkflowOrchestrator extends WorkflowSystem {
 
     super(url, key)
     this.assetSystem = new AssetIntelligenceSystem(createClient(url, key))
-    this.agentSystem = new AgentSystem(url, key)
-    this.embeddingSystem = new EmbeddingSystem(url, key)
     this.supabase = createClient(url, key)
+    this.agentSystem = new AgentSystem(this.supabase)
+    this.embeddingSystem = new EmbeddingSystem(url, key)
     this.initializeOrchestrator()
   }
 
@@ -95,18 +95,23 @@ export class AssetWorkflowOrchestrator extends WorkflowSystem {
     description: string
     category: "maintenance" | "optimization" | "compliance" | "analytics" | "emergency"
     steps: AgenticWorkflowStep[]
-    triggers: AssetWorkflowTrigger[]
+    triggers: Omit<AssetWorkflowTrigger, "workflow_template_id">[]
     success_criteria: any[]
     user_id: string
+    metadata?: Record<string, any>
   }) {
     const workflowTemplate = await this.createWorkflow({
       name: template.name,
       description: template.description,
       steps: template.steps,
       user_id: template.user_id,
-      category: template.category,
-      is_template: true,
-      metadata: {
+      trigger_type: "manual",
+      is_active: true,
+      // ai_workflows has no category/metadata/is_template columns, so template details live in trigger_config
+      trigger_config: {
+        ...template.metadata,
+        is_template: true,
+        category: template.category,
         success_criteria: template.success_criteria,
         asset_specific: true,
         agentic: true,
@@ -357,9 +362,23 @@ export class AssetWorkflowOrchestrator extends WorkflowSystem {
     return result
   }
 
+  private async recordStepPerformance(
+    step: AgenticWorkflowStep,
+    stepResult: any,
+    context: WorkflowOrchestrationContext,
+  ): Promise<void> {
+    context.learning_data.decision_outcomes.push({
+      step_id: step.id,
+      success: !(stepResult && typeof stepResult === "object" && "error" in stepResult),
+      optimization_target: step.adaptive_parameters?.optimization_target,
+      result_quality: await this.assessResultQuality(stepResult, step),
+      recorded_at: new Date().toISOString(),
+    })
+  }
+
   private async executeStandardStep(step: AgenticWorkflowStep, context: WorkflowOrchestrationContext): Promise<any> {
-    // Enhanced step execution with asset-specific logic
-    switch (step.type) {
+    // Asset-specific step types are routed here beyond the base WorkflowStep type union
+    switch (step.type as string) {
       case "agent":
         return this.executeAssetAgentStep(step, context)
       case "asset_analysis":
@@ -723,8 +742,8 @@ export class AssetWorkflowOrchestrator extends WorkflowSystem {
       .limit(50)
 
     return (data || [])
-      .flatMap((record) => record.decision_outcomes || [])
-      .filter((outcome) => outcome.step_id === stepId)
+      .flatMap((record: any) => record.decision_outcomes || [])
+      .filter((outcome: any) => outcome.step_id === stepId)
   }
 
   private async optimizeStepParameters(

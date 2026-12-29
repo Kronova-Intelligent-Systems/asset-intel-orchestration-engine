@@ -1,7 +1,8 @@
 import crypto from "node:crypto"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { createAdminSupabaseClient } from "@/lib/supabase/admin"
-import { PushUrlError, validatePushUrl } from "@/lib/a2a/push-notifications"
+import { PushUrlError, postPinned, resolvePushUrl } from "@/lib/a2a/push-notifications"
+import { incrementCounter } from "@/lib/security/atomic-counter"
 
 const REQUEST_TIMEOUT_MS = 5_000
 const DEFAULT_MAX_ATTEMPTS = 3
@@ -85,20 +86,18 @@ async function recordOutcome(
       error_message: result.error ? `${result.error} (attempts: ${result.attempts})` : null,
     })
 
-    const { data: current } = await admin
-      .from("webhooks")
-      .select("failure_count")
-      .eq("id", params.webhookId)
-      .eq("user_id", params.userId)
-      .single()
-
-    const failureCount = result.ok ? 0 : (current?.failure_count ?? 0) + 1
     const update: Record<string, unknown> = {
       last_triggered_at: new Date().toISOString(),
       last_status: result.ok ? "success" : "failed",
-      failure_count: failureCount,
     }
-    if (!result.ok && failureCount >= AUTO_DISABLE_AFTER_FAILURES) update.is_active = false
+    if (result.ok) {
+      update.failure_count = 0
+    } else {
+      const failureCount = await incrementCounter(admin, "webhooks", params.webhookId, "failure_count", {
+        match: { user_id: params.userId },
+      })
+      if (failureCount !== null && failureCount >= AUTO_DISABLE_AFTER_FAILURES) update.is_active = false
+    }
 
     await admin.from("webhooks").update(update).eq("id", params.webhookId).eq("user_id", params.userId)
   } catch (error) {
@@ -135,7 +134,7 @@ export async function deliverWebhook({
     result.attempts++
 
     try {
-      const target = await validatePushUrl(url)
+      const resolved = await resolvePushUrl(url)
 
       const timestamp = String(Math.floor(Date.now() / 1000))
       const headers: Record<string, string> = {
@@ -147,23 +146,17 @@ export async function deliverWebhook({
       }
       if (secret) headers["X-Webhook-Signature"] = signWebhookPayload(secret, timestamp, body)
 
-      const response = await fetch(target, {
-        method: "POST",
-        headers,
-        body,
-        redirect: "manual",
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      })
+      const { status } = await postPinned(resolved, headers, body, REQUEST_TIMEOUT_MS)
 
-      result.status = response.status
-      if (response.status >= 200 && response.status < 300) {
+      result.status = status
+      if (status >= 200 && status < 300) {
         result.ok = true
         result.error = null
         break
       }
 
-      result.error = `HTTP ${response.status}`
-      if (!isRetryableStatus(response.status)) break
+      result.error = `HTTP ${status}`
+      if (!isRetryableStatus(status)) break
     } catch (error) {
       result.status = null
       if (error instanceof PushUrlError) {

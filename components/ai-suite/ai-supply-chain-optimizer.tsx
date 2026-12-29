@@ -256,7 +256,7 @@ export function AISupplyChainOptimizer({ user, aiModels }: AISupplyChainOptimize
                 </TabsContent>
                 <TabsContent value="recommendations" className="mt-4">
                   <ul className="list-disc pl-5 space-y-2">
-                    {result.recommendations?.map((rec, index) => (
+                    {result.recommendations?.map((rec: string, index: number) => (
                       <li key={index}>{rec}</li>
                     ))}
                   </ul>

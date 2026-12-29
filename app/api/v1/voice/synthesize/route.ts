@@ -64,7 +64,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         error: "Speech synthesis failed",
-        message: error instanceof Error ? error.message : "Unknown error",
+        message: "The text could not be converted to speech",
       },
       { status: 500 },
     )

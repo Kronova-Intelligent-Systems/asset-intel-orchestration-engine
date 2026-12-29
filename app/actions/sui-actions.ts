@@ -52,8 +52,8 @@ export async function mintSuiNFT(props: MintSuiNFTProps) {
 
     // For server-side actions, actual signing and execution would require a server keypair.
     // This example focuses on building and dry-running.
-    const dryRunResult = await suiClient.dryRunTransaction({
-      transaction: tx.serialize(), // Serialize for dryRunTransactionBlock
+    const dryRunResult = await suiClient.dryRunTransactionBlock({
+      transactionBlock: await tx.build({ client: suiClient }),
     })
 
     console.log("MintSuiNFT Dry Run Result:", JSON.stringify(dryRunResult, null, 2))
@@ -64,7 +64,7 @@ export async function mintSuiNFT(props: MintSuiNFTProps) {
 
     // Simulate success for now as server-side signing isn't implemented
     const simulatedObjectId = `0x${Array.from({ length: 64 }, () => Math.floor(Math.random() * 16).toString(16)).join("")}`
-    const simulatedTxDigest = dryRunResult.digest
+    const simulatedTxDigest = dryRunResult.effects.transactionDigest
 
     // Optionally record this simulated mint
     // await recordSuiMint({ /* ... details ... */ });

@@ -130,7 +130,7 @@ const TIERS: TierSpec[] = [
     nodes: [
       {
         id: "canton",
-        title: "Canton Network (Daml 3.5.16 Smart Contracts)",
+        title: "Canton Network (Daml 3.4.11 Smart Contracts)",
         bullets: [
           "Commits agent DID + intent ref + PCR attestation hash to the ledger",
           "Mints an immutable SettlementReceipt (zero raw PII/PHI on-chain)",

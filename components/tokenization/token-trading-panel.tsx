@@ -39,17 +39,17 @@ const fetcher = async (url: string) => {
 
   if (action === "offers") {
     const result = await getUserOffers(userId)
-    if (result.success) return result.data
+    if (result.success) return result.data ?? []
     throw new Error(result.error)
   }
 
   if (action === "transactions") {
     const result = await getTransactionHistory(userId)
-    if (result.success) return result.data
+    if (result.success) return result.data ?? []
     throw new Error(result.error)
   }
 
-  return null
+  return []
 }
 
 export function TokenTradingPanel({

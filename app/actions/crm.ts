@@ -7,11 +7,12 @@ import {
   updateCrmConnectionSchema,
   crmAuthSchema,
   type CrmProvider,
+  type CreateCrmConnectionInput,
 } from "@/lib/schemas/crm"
 import * as z from "zod"
 
 // Create a new CRM connection
-export async function createCrmConnection(formData: z.infer<typeof createCrmConnectionSchema>) {
+export async function createCrmConnection(formData: CreateCrmConnectionInput) {
   const supabase = await createServerSupabaseClient()
 
   try {

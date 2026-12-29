@@ -63,8 +63,11 @@ function classifyRoute(pathname: string): RouteClassification {
     "/forgot-password",
     "/reset-password",
     "/about",
+    "/platform",
     "/docs",
     "/demo",
+    "/support",
+    "/api/public/",
     "/p/",
     "/track/",
     "/auth/",
@@ -305,8 +308,8 @@ export async function updateSession(request: NextRequest) {
     // Handle post-login OAuth redirect
     if (pathname === "/login" && oauthParams.oauth_request && user) {
       // User is already logged in and has pending OAuth request
-      const consentUrl = new URL("/oauth/consent", request.url)
-      consentUrl.searchParams.set("authorization_id", oauthParams.oauth_request)
+      const consentUrl = new URL("/oauth/authorize", request.url)
+      consentUrl.searchParams.set("request", oauthParams.oauth_request)
       return NextResponse.redirect(consentUrl)
     }
 

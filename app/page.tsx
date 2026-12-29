@@ -10,22 +10,24 @@ import { AppInstallBanner } from "@/components/app-install-banner"
 import { PWARegister } from "@/components/pwa-register"
 
 export const metadata: Metadata = {
-  title: "Kronova Intelligent Systems",
+  title: "Post-Quantum Secure Agent Commerce",
   description:
-    "An open-source AI asset intelligence and orchestration platform. Sign up and use Kronova for free, fork the codebase, and connect to AetherNet QUAS and KVS for sovereign, post-quantum-secure execution.",
+    "Kronova lets AI agents negotiate, sign and settle payments. Mandates are sealed with ML-KEM, signed with ML-DSA, checked by deterministic policy outside the LLM, and settled on Canton. Open source, free to use, and built to connect to AetherNet QUAS and KVS.",
   keywords: [
     "Kronova",
-    "Vertical AI",
-    "AI Agents",
-    "AI Agent Platform",
-    "Autonomous Agents",
-    "AI Workflow Automation",
-    "Post-Quantum Blockchain",
-    "IoT AI",
-    "Robotics AI",
-    "AI Communication Network",
-    "Stablecoins",
-    "Asset tokenization",
+    "post-quantum cryptography",
+    "agent commerce",
+    "agent-to-agent payments",
+    "AI agent payments",
+    "ML-KEM",
+    "ML-DSA",
+    "FIPS 203",
+    "FIPS 204",
+    "Canton Network",
+    "AetherNet QUAS",
+    "AetherNet KVS",
+    "AI agents",
+    "mandate enforcement",
   ],
 }
 

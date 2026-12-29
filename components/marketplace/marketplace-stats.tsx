@@ -4,7 +4,13 @@ import { Card, CardContent } from "@/components/ui/card"
 import { TrendingUp, Users, Zap, Shield } from "lucide-react"
 
 export function MarketplaceStats() {
-  const stats = [
+  const stats: {
+    icon: typeof TrendingUp
+    label: string
+    value: string
+    change: string
+    changeType: "positive" | "negative" | "neutral"
+  }[] = [
     {
       icon: TrendingUp,
       label: "Active Agents",

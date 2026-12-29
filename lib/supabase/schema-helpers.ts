@@ -1,4 +1,14 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server"
+
+// supabase-js has no `.sql()` method, and PostgREST cannot run DDL, so these helpers
+// cannot change the schema at runtime. Apply schema changes through migrations instead.
+export async function runSql(_query: string): Promise<{ data: Array<Record<string, any>> | null; error: { message: string } | null }> {
+  return {
+    data: null,
+    error: { message: "Runtime SQL is not supported. Apply schema changes through a migration." },
+  }
+}
+
 // Function to ensure the shipping schema exists with all required columns
 export async function ensureShippingSchemaExists(): Promise<boolean> {
   const supabase = await createServerSupabaseClient()
@@ -14,7 +24,7 @@ export async function ensureShippingSchemaExists(): Promise<boolean> {
 
     // Create the check_column_exists function with correct parameter order
     // Note: We're creating it regardless of whether it exists to ensure it has the correct signature
-    const { error: functionError } = await supabase.sql(`
+    const { error: functionError } = await runSql(`
       CREATE OR REPLACE FUNCTION public.check_column_exists(p_table_name text, p_column_name text)
       RETURNS boolean AS $$
       DECLARE
@@ -43,7 +53,7 @@ export async function ensureShippingSchemaExists(): Promise<boolean> {
 
     if (shippingError && shippingError.code !== "PGRST116") {
       // Create the shipping table if it doesn't exist
-      const { error: createShippingError } = await supabase.sql(`
+      const { error: createShippingError } = await runSql(`
         CREATE TABLE IF NOT EXISTS public.shipping (
           id uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
           tracking_number text NOT NULL,
@@ -79,7 +89,7 @@ export async function ensureShippingSchemaExists(): Promise<boolean> {
 
     if (packagesError && packagesError.code !== "PGRST116") {
       // Create the reusable_packages table if it doesn't exist
-      const { error: createPackagesError } = await supabase.sql(`
+      const { error: createPackagesError } = await runSql(`
         CREATE TABLE IF NOT EXISTS public.reusable_packages (
           id uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
           package_id text NOT NULL,
@@ -107,7 +117,7 @@ export async function ensureShippingSchemaExists(): Promise<boolean> {
     }
 
     // Direct SQL query to check if the package_ids column exists in the shipping table
-    const { data: packageIdsColumnData, error: packageIdsColumnError } = await supabase.sql(`
+    const { data: packageIdsColumnData, error: packageIdsColumnError } = await runSql(`
       SELECT EXISTS (
         SELECT 1
         FROM information_schema.columns
@@ -121,7 +131,7 @@ export async function ensureShippingSchemaExists(): Promise<boolean> {
 
     if (packageIdsColumnError || !hasPackageIds) {
       // Add the package_ids column if it doesn't exist
-      const { error: addPackageIdsError } = await supabase.sql(`
+      const { error: addPackageIdsError } = await runSql(`
         ALTER TABLE public.shipping 
         ADD COLUMN IF NOT EXISTS package_ids uuid[] DEFAULT NULL;
       `)
@@ -133,7 +143,7 @@ export async function ensureShippingSchemaExists(): Promise<boolean> {
     }
 
     // Direct SQL query to check if the current_shipment_id column exists in the reusable_packages table
-    const { data: currentShipmentIdColumnData, error: currentShipmentIdColumnError } = await supabase.sql(`
+    const { data: currentShipmentIdColumnData, error: currentShipmentIdColumnError } = await runSql(`
       SELECT EXISTS (
         SELECT 1
         FROM information_schema.columns
@@ -147,7 +157,7 @@ export async function ensureShippingSchemaExists(): Promise<boolean> {
 
     if (currentShipmentIdColumnError || !hasCurrentShipmentId) {
       // Add the current_shipment_id column if it doesn't exist
-      const { error: addCurrentShipmentIdError } = await supabase.sql(`
+      const { error: addCurrentShipmentIdError } = await runSql(`
         ALTER TABLE public.reusable_packages 
         ADD COLUMN IF NOT EXISTS current_shipment_id uuid REFERENCES public.shipping(id) NULL;
       `)
@@ -159,7 +169,7 @@ export async function ensureShippingSchemaExists(): Promise<boolean> {
     }
 
     // Direct SQL query to check if the shipment_history column exists in the reusable_packages table
-    const { data: shipmentHistoryColumnData, error: shipmentHistoryColumnError } = await supabase.sql(`
+    const { data: shipmentHistoryColumnData, error: shipmentHistoryColumnError } = await runSql(`
       SELECT EXISTS (
         SELECT 1
         FROM information_schema.columns
@@ -173,7 +183,7 @@ export async function ensureShippingSchemaExists(): Promise<boolean> {
 
     if (shipmentHistoryColumnError || !hasShipmentHistory) {
       // Add the shipment_history column if it doesn't exist
-      const { error: addShipmentHistoryError } = await supabase.sql(`
+      const { error: addShipmentHistoryError } = await runSql(`
         ALTER TABLE public.reusable_packages 
         ADD COLUMN IF NOT EXISTS shipment_history uuid[] DEFAULT '{}';
       `)
@@ -185,7 +195,7 @@ export async function ensureShippingSchemaExists(): Promise<boolean> {
     }
 
     // Create or replace the update_package_shipment_references function
-    const { error: triggerFunctionError } = await supabase.sql(`
+    const { error: triggerFunctionError } = await runSql(`
       CREATE OR REPLACE FUNCTION update_package_shipment_references()
       RETURNS TRIGGER AS $$
       BEGIN
@@ -248,7 +258,7 @@ export async function ensureShippingSchemaExists(): Promise<boolean> {
     }
 
     // Create the trigger if it doesn't exist
-    const { error: triggerError } = await supabase.sql(`
+    const { error: triggerError } = await runSql(`
       DO $$
       BEGIN
         IF NOT EXISTS (
@@ -280,7 +290,7 @@ export async function checkColumnExists(tableName: string, columnName: string): 
 
   try {
     // Use direct SQL query instead of RPC
-    const { data, error } = await supabase.sql(`
+    const { data, error } = await runSql(`
       SELECT EXISTS (
         SELECT 1
         FROM information_schema.columns

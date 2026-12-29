@@ -1,5 +1,5 @@
-import type { Metadata } from "next"
 import Link from "next/link"
+import { publicPageMetadata } from "@/lib/seo"
 import {
   ArrowRight,
   Book,
@@ -28,15 +28,16 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Badge } from "@/components/ui/badge"
 import { APIPlayground } from "@/components/api-docs/api-playground"
 import { AetherNetDocs } from "@/components/api-docs/aethernet-docs"
+import { DamlContractsDocs } from "@/components/api-docs/daml-contracts-docs"
 import { PlatformOverview } from "@/components/api-docs/platform-overview"
 import { ApiConventions } from "@/components/api-docs/api-conventions"
 
-export const metadata: Metadata = {
-  title: "Documentation | Kronova Platform",
+export const metadata = publicPageMetadata({
+  title: "Documentation",
   description:
     "Kronova is a free, open-source (Apache 2.0) orchestration and intelligence platform and developer sandbox. Read the API reference and OpenAPI specification, try the playground, install the SDK, or self-host it.",
-  alternates: { canonical: "/docs" },
-}
+  path: "/docs",
+})
 
 const API_CATEGORIES = [
   {
@@ -83,7 +84,8 @@ const API_CATEGORIES = [
     id: "stablecoins",
     name: "Private Stablecoins",
     icon: Coins,
-    description: "Deploy and manage USDC-backed stablecoins on Canton Network",
+    description:
+      "Deploy and manage USDC-backed stablecoins on Canton Network. Minting verifies collateral; sanctions and AML address screening is not included and is available through the AetherNet enterprise pilot.",
     endpoints: [
       { method: "GET", path: "/stablecoins", description: "List stablecoins" },
       { method: "POST", path: "/stablecoins", description: "Deploy stablecoin" },
@@ -366,6 +368,7 @@ export default function ApiDocsPage() {
               { value: "authentication", icon: Lock, label: "Auth" },
               { value: "edge-functions", icon: Server, label: "Edge Functions" },
               { value: "aethernet", icon: Shield, label: "AetherNet" },
+              { value: "contracts", icon: FileJson, label: "Contracts" },
             ].map(({ value, icon: Icon, label }) => (
               <TabsTrigger
                 key={value}
@@ -708,6 +711,11 @@ const subscription = client.dataStreams.subscribe(
           {/* ── AetherNet Tab ── */}
           <TabsContent value="aethernet">
             <AetherNetDocs />
+          </TabsContent>
+
+          {/* ── Contracts Tab ── */}
+          <TabsContent value="contracts">
+            <DamlContractsDocs />
           </TabsContent>
 
           {/* ── Authentication Tab ── */}

@@ -15,6 +15,7 @@ import {
 import { updateProfile } from "@/app/actions/profile"
 import { toast } from "sonner"
 import { ImageUpload } from "@/components/image-upload"
+import { Pen } from "lucide-react"
 
 interface BusinessCardEditorProps {
   userId: string
@@ -94,30 +95,10 @@ export function BusinessCardEditor({ userId, initialData, onUpdate }: BusinessCa
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
-        <button
-          class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg]:size-4 [&amp;_svg]:shrink-0 border border-input bg-background hover:bg-accent hover:text-accent-foreground h-10 w-10 absolute top-4 right-4 z-50 pointer-events-auto"
-          type="button"
-          aria-haspopup="dialog"
-          aria-expanded="false"
-          aria-controls="radix-:Rqb9utlb:"
-          data-state="closed"
-        >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="24"
-            height="24"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            class="lucide lucide-pen h-4 w-4"
-          >
-            <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path>
-          </svg>
-          <span class="sr-only">Edit Business Card</span>
-        </button>
+        <Button variant="outline" size="icon" className="absolute top-4 right-4 z-50 pointer-events-auto">
+          <Pen className="h-4 w-4" />
+          <span className="sr-only">Edit Business Card</span>
+        </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-md max-h-[90vh] overflow-auto">
         <DialogHeader>
@@ -221,16 +202,23 @@ export function BusinessCardEditor({ userId, initialData, onUpdate }: BusinessCa
               />
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-medium">Profile Picture</label>
-              <ImageUpload value={formData.avatar_url} onChange={handleAvatarUpload} bucket="avatars" userId={userId} />
+              <ImageUpload
+                id="avatar"
+                label="Profile Picture"
+                value={formData.avatar_url ?? ""}
+                onChange={handleAvatarUpload}
+                bucketName="avatars"
+                folderPath={userId}
+              />
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-medium">Company Logo</label>
               <ImageUpload
-                value={formData.company_logo_url}
+                id="company-logo"
+                label="Company Logo"
+                value={formData.company_logo_url ?? ""}
                 onChange={handleLogoUpload}
-                bucket="company-logos"
-                userId={userId}
+                bucketName="company-logos"
+                folderPath={userId}
               />
             </div>
           </div>

@@ -154,6 +154,7 @@ export interface ReusablePackage {
   reuse_count: number
   status: "available" | "in_use" | "damaged" | "retired"
   location_id: string | null
+  iot_sensor_id?: string | null
   metadata: Record<string, any>
   created_at: string
   updated_at: string

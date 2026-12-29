@@ -31,12 +31,15 @@ export async function POST(request: NextRequest) {
 
     const embeddingSystem = new EmbeddingSystem(supabaseUrl, supabaseServiceKey, modelId)
 
-    const results = await embeddingSystem.searchSimilar(
+    if (datasetIds.length > 0) {
+      return apiError("Filtering by datasetIds is not supported", 400)
+    }
+
+    const results = await embeddingSystem.searchSimilarDocuments(
       query,
       auth.userId!,
       Math.min(limit, 50),
       threshold,
-      datasetIds.length > 0 ? datasetIds : undefined,
     )
 
     return apiSuccess({

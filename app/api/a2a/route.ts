@@ -41,11 +41,40 @@ import {
   JSON_RPC_ERROR,
 } from "@/lib/a2a/jsonrpc"
 
+import { clientKey, consumeRateLimit, rateLimitHeaders, rateLimitResponse } from "@/lib/security/rate-limit"
+
 // Event streams and push deliveries run inside this window; see STREAM_DEADLINE_MS
 export const maxDuration = 300
 
 const PROTOCOL_VERSION = "1.0"
 const SUPPORTED_VERSIONS = ["0.3", "1.0"]
+
+/**
+ * Two layers: a per-address ceiling checked before any credential lookup, which also slows key guessing
+ * and public discovery scraping, then a per-account allowance once the caller is known.
+ * Writes are stricter because message/send creates tasks and can start skill runs.
+ */
+const WINDOW_SECONDS = 60
+const IP_LIMIT_PER_WINDOW = 240
+const USER_READ_LIMIT_PER_WINDOW = 120
+const USER_WRITE_LIMIT_PER_WINDOW = 60
+
+function limitByAddress(request: NextRequest) {
+  return consumeRateLimit({
+    bucket: `a2a:ip:${clientKey(request)}`,
+    limit: IP_LIMIT_PER_WINDOW,
+    windowSeconds: WINDOW_SECONDS,
+  })
+}
+
+function limitByUser(userId: string, kind: "read" | "write", cost = 1) {
+  return consumeRateLimit({
+    bucket: `a2a:user:${kind}:${userId}`,
+    limit: kind === "read" ? USER_READ_LIMIT_PER_WINDOW : USER_WRITE_LIMIT_PER_WINDOW,
+    windowSeconds: WINDOW_SECONDS,
+    cost,
+  })
+}
 
 function versionError(request: NextRequest) {
   const requestedVersion = request.headers.get("A2A-Version")
@@ -82,6 +111,9 @@ export async function GET(request: NextRequest) {
     const versionFailure = versionError(request)
     if (versionFailure) return versionFailure
 
+    const addressLimit = await limitByAddress(request)
+    if (!addressLimit.allowed) return rateLimitResponse(addressLimit)
+
     const auth = action === "discover" ? null : await validateAPIAuth(request, ["read:agents"])
 
     // A rejected credential is an error; having no credential falls through to public discovery
@@ -99,7 +131,8 @@ export async function GET(request: NextRequest) {
         .eq("is_active", true)
 
       if (error) {
-        return NextResponse.json({ error: error.message }, { status: 500 })
+        console.error("[A2A API] discovery query failed:", error.message)
+        return NextResponse.json({ error: "Failed to load agent cards" }, { status: 500 })
       }
 
       const cards = (publicCards || []).map((card) => ({
@@ -121,6 +154,9 @@ export async function GET(request: NextRequest) {
         protocolVersion: PROTOCOL_VERSION,
       })
     }
+
+    const userLimit = await limitByUser(auth.userId, "read")
+    if (!userLimit.allowed) return rateLimitResponse(userLimit)
 
     const supabase = await getDataClient(auth.authMethod)
     const userId = auth.userId
@@ -144,7 +180,8 @@ export async function GET(request: NextRequest) {
       const { data: cards, error } = await supabase.from("a2a_agent_cards").select("*").eq("user_id", userId)
 
       if (error) {
-        return NextResponse.json({ error: error.message }, { status: 500 })
+        console.error("[A2A API] list-cards query failed:", error.message)
+        return NextResponse.json({ error: "Failed to load agent cards" }, { status: 500 })
       }
 
       return NextResponse.json({ cards })
@@ -202,6 +239,9 @@ export async function GET(request: NextRequest) {
  */
 export async function POST(request: NextRequest) {
   try {
+    const addressLimit = await limitByAddress(request)
+    if (!addressLimit.allowed) return rateLimitResponse(addressLimit)
+
     let parsedBody: unknown
     let bodyParsed = true
     try {
@@ -222,15 +262,43 @@ export async function POST(request: NextRequest) {
         return unsupportedVersionResponse(requestedVersion, SUPPORTED_VERSIONS)
       }
 
-      return await handleJsonRpcPayload(parsedBody, {
+      // Every call in a batch counts, so batching cannot be used to get around the allowance.
+      const callCount = Array.isArray(parsedBody) ? Math.max(parsedBody.length, 1) : 1
+      const limitState: { result: Awaited<ReturnType<typeof limitByUser>> | null } = { result: null }
+
+      const rpcResponse = await handleJsonRpcPayload(parsedBody, {
         signal: request.signal,
-        authorize: (scope) => validateAPIAuth(request, [scope]),
+        authorize: async (scope) => {
+          const result = await validateAPIAuth(request, [scope])
+          if (!result.authenticated || !result.userId) return result
+
+          limitState.result ??= await limitByUser(result.userId, "write", callCount)
+          const limited = limitState.result
+          if (!limited.allowed) {
+            return {
+              authenticated: false,
+              status: limited.unavailable ? 503 : 429,
+              error: limited.unavailable
+                ? "Service temporarily unavailable. Please try again shortly."
+                : `Rate limit exceeded. Retry in ${limited.retryAfterSeconds} seconds.`,
+            }
+          }
+          return result
+        },
         createClient: async (rpcAuth) =>
           createKronovaA2AClient({
             supabase: await getDataClient(rpcAuth.authMethod ?? "session"),
             userId: rpcAuth.userId!,
           }),
       })
+
+      const limited = limitState.result
+      if (limited && !limited.allowed) {
+        for (const [name, value] of Object.entries(limited.unavailable ? { "Retry-After": "5" } : rateLimitHeaders(limited))) {
+          rpcResponse.headers.set(name, value)
+        }
+      }
+      return rpcResponse
     }
 
     const auth = await validateAPIAuth(request, ["write:agents"])
@@ -238,6 +306,9 @@ export async function POST(request: NextRequest) {
     if (!auth.authenticated || !auth.userId) {
       return NextResponse.json({ error: auth.error || "Unauthorized" }, { status: auth.status || 401 })
     }
+
+    const userLimit = await limitByUser(auth.userId, "write")
+    if (!userLimit.allowed) return rateLimitResponse(userLimit)
 
     if (!bodyParsed) {
       return jsonRpcErrorResponse(JSON_RPC_ERROR.PARSE_ERROR, "Request body is not valid JSON", 400)

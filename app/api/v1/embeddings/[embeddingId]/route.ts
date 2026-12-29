@@ -6,7 +6,7 @@ import type { NextRequest } from "next/server"
 import { createServerSupabaseClient } from "@/lib/supabase/server"
 import { validateAPIAuth, apiError, apiSuccess } from "@/lib/auth/api-auth"
 
-export async function GET(request: NextRequest, { params }: { params: { embeddingId: string } }) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ embeddingId: string }> }) {
   try {
     const auth = await validateAPIAuth(request, ["read:embeddings"])
 
@@ -19,7 +19,7 @@ export async function GET(request: NextRequest, { params }: { params: { embeddin
     const { data, error } = await supabase
       .from("data_embeddings")
       .select("*")
-      .eq("id", params.embeddingId)
+      .eq("id", (await params).embeddingId)
       .eq("user_id", auth.userId!)
       .single()
 
@@ -34,7 +34,7 @@ export async function GET(request: NextRequest, { params }: { params: { embeddin
   }
 }
 
-export async function PATCH(request: NextRequest, { params }: { params: { embeddingId: string } }) {
+export async function PATCH(request: NextRequest, { params }: { params: Promise<{ embeddingId: string }> }) {
   try {
     const auth = await validateAPIAuth(request, ["write:embeddings"])
 
@@ -55,7 +55,7 @@ export async function PATCH(request: NextRequest, { params }: { params: { embedd
     const { data, error } = await supabase
       .from("data_embeddings")
       .update(updates)
-      .eq("id", params.embeddingId)
+      .eq("id", (await params).embeddingId)
       .eq("user_id", auth.userId!)
       .select()
       .single()
@@ -71,7 +71,7 @@ export async function PATCH(request: NextRequest, { params }: { params: { embedd
   }
 }
 
-export async function DELETE(request: NextRequest, { params }: { params: { embeddingId: string } }) {
+export async function DELETE(request: NextRequest, { params }: { params: Promise<{ embeddingId: string }> }) {
   try {
     const auth = await validateAPIAuth(request, ["delete:embeddings"])
 
@@ -85,18 +85,18 @@ export async function DELETE(request: NextRequest, { params }: { params: { embed
     const { data: files } = await supabase
       .from("embedding_files")
       .select("file_path")
-      .eq("embedding_id", params.embeddingId)
+      .eq("embedding_id", (await params).embeddingId)
 
     if (files && files.length > 0) {
       await supabase.storage.from("embedding_files").remove(files.map((f) => f.file_path))
 
-      await supabase.from("embedding_files").delete().eq("embedding_id", params.embeddingId)
+      await supabase.from("embedding_files").delete().eq("embedding_id", (await params).embeddingId)
     }
 
     const { error } = await supabase
       .from("data_embeddings")
       .delete()
-      .eq("id", params.embeddingId)
+      .eq("id", (await params).embeddingId)
       .eq("user_id", auth.userId!)
 
     if (error) {

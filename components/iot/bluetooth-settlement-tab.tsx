@@ -62,7 +62,7 @@ export function BluetoothSettlementTab() {
 
   return (
     <div className="space-y-6">
-      <SampleDataNotice reason={null} subject="settlement activity" />
+      <SampleDataNotice reason={null} subject="settlement activity" showPilotLink />
 
       <SectionCard>
         <SectionHeader

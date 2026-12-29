@@ -160,8 +160,8 @@ export async function POST(request: NextRequest) {
     tx.setGasBudget(50_000_000)
 
     // Dry run
-    const dryRunResult = await suiClient.dryRunTransaction({
-      transaction: tx.serialize(),
+    const dryRunResult = await suiClient.dryRunTransactionBlock({
+      transactionBlock: await tx.build({ client: suiClient }),
     })
 
     if (dryRunResult.effects.status.status !== "success") {
@@ -171,7 +171,7 @@ export async function POST(request: NextRequest) {
     const createdObjects = dryRunResult.effects.created || []
     const nftObject = createdObjects.find((obj) => obj.owner && typeof obj.owner === "object")
     const nftObjectId = nftObject?.reference?.objectId || `0x${Date.now().toString(16).padStart(64, "0")}`
-    const txDigest = dryRunResult.digest
+    const txDigest = dryRunResult.effects.transactionDigest
 
     // Save token record
     const { data: tokenRecord, error: tokenError } = await supabase

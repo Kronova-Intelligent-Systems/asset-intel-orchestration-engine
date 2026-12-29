@@ -17,7 +17,7 @@ import type { AssetSearchResult } from "@/lib/embeddings/asset-embedding-system"
 
 interface AssetRAGSearchProps {
   userId: string
-  assets?: Array<{ id: string; name: string; asset_type: string; category?: string }>
+  assets?: Array<{ id: string; name: string; asset_type: string; category?: string | null }>
 }
 
 export function AssetRAGSearch({ userId, assets = [] }: AssetRAGSearchProps) {

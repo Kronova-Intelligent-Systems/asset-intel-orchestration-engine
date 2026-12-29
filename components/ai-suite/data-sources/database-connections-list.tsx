@@ -36,7 +36,7 @@ export function DatabaseConnectionsList({
 }: DatabaseConnectionsListProps) {
   const [viewMode, setViewMode] = useState<"grid" | "table">("grid")
 
-  const getStatusIcon = (status: string) => {
+  const getStatusIcon = (status: string | null) => {
     switch (status) {
       case "success":
         return <CheckCircle className="h-4 w-4 text-green-600" />
@@ -47,7 +47,7 @@ export function DatabaseConnectionsList({
     }
   }
 
-  const getStatusBadge = (status: string) => {
+  const getStatusBadge = (status: string | null) => {
     switch (status) {
       case "success":
         return (

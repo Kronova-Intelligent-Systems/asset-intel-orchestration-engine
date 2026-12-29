@@ -44,24 +44,24 @@ export async function POST(request: Request) {
 
       if (error) {
         console.error("[v0] Error approving authorization:", error)
-        return NextResponse.json({ error: error.message }, { status: 400 })
+        return NextResponse.json({ error: "Could not approve the authorization" }, { status: 400 })
       }
 
       // Return the redirect URL to send user back to client app
-      return NextResponse.json({ success: true, redirect_to: data.redirect_to })
+      return NextResponse.json({ success: true, redirect_to: data.redirect_url })
     } else {
       const { data, error } = await supabase.auth.oauth.denyAuthorization(authorization_id)
 
       if (error) {
         console.error("[v0] Error denying authorization:", error)
-        return NextResponse.json({ error: error.message }, { status: 400 })
+        return NextResponse.json({ error: "Could not deny the authorization" }, { status: 400 })
       }
 
       // Return the redirect URL with error parameter
-      return NextResponse.json({ success: true, redirect_to: data.redirect_to })
+      return NextResponse.json({ success: true, redirect_to: data.redirect_url })
     }
   } catch (error: any) {
     console.error("[v0] Exception in OAuth decision:", error)
-    return NextResponse.json({ error: error.message || "Internal server error" }, { status: 500 })
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 }

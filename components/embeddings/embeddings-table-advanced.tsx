@@ -102,7 +102,8 @@ export function EmbeddingsTableAdvanced({ embeddings, userId, refreshData }: Emb
     }
   }
 
-  const formatDate = (dateString: string) => {
+  const formatDate = (dateString: string | null) => {
+    if (!dateString) return "N/A"
     try {
       return formatDistanceToNow(new Date(dateString), { addSuffix: true })
     } catch (e) {

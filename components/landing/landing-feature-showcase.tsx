@@ -248,7 +248,6 @@ function LearningLayerContent() {
       <FeatureVisual
         imgSrc="/images/landing/feature-ai-agent-network.png"
         altText="The Learning Layer visual"
-        query="glowing neural network brain with data flowing into it, representing a learning layer for an AI platform"
       />
       <FeatureText
         title="2. The Learning Layer"

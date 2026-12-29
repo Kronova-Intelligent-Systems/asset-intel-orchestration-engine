@@ -33,7 +33,7 @@ import { toast } from "@/components/ui/use-toast"
 
 interface AssetAgentSelectorProps {
   userId: string
-  assets?: Array<{ id: string; name: string; asset_type: string; category?: string }>
+  assets?: Array<{ id: string; name: string; asset_type: string; category?: string | null }>
   onAgentCreated?: (agent: any) => void
   onCancel?: () => void
 }

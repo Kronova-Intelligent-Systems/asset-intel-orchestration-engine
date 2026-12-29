@@ -5,7 +5,7 @@ import Link from "next/link"
 import Image from "next/image"
 import { cn } from "@/lib/utils"
 import { buttonVariants } from "@/components/ui/button"
-import { LogIn, Menu, UserPlus } from "lucide-react"
+import { LogIn, Menu, Play, UserPlus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
 
@@ -33,6 +33,9 @@ export function ConditionalSiteHeader() {
 
         {/* Desktop Auth Buttons */}
         <div className="hidden md:flex items-center gap-3">
+          <Link href="/demo" className="px-2 text-sm font-medium text-foreground/70 transition-colors hover:text-foreground">
+            Live demo
+          </Link>
           <Link
             href="/login"
             className={cn(
@@ -76,6 +79,15 @@ export function ConditionalSiteHeader() {
               </div>
             </div>
             <nav className="flex flex-col gap-2">
+              <Link
+                href="/demo"
+                className="flex items-center gap-3 rounded-xl border border-primary/30 px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:border-primary/60 hover:bg-primary/10"
+              >
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/15 text-primary">
+                  <Play className="h-4 w-4" aria-hidden="true" />
+                </span>
+                Live demo
+              </Link>
               <Link
                 href="/login"
                 className="flex items-center gap-3 rounded-xl border border-primary/30 px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:border-primary/60 hover:bg-primary/10"

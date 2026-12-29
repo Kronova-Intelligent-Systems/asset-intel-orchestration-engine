@@ -1,6 +1,29 @@
 import { createClient } from "@supabase/supabase-js"
 import { v4 as uuidv4 } from "uuid"
 
+interface SensorValue {
+  value: number
+  unit: string
+}
+
+interface SensorReading {
+  timestamp: string
+  temperature: SensorValue
+  humidity: SensorValue
+  pressure: SensorValue
+  shock: SensorValue
+  light: SensorValue
+  battery: SensorValue
+}
+
+interface IoTAlert {
+  type: string
+  severity: string
+  timestamp: string
+  message: string
+  threshold: number
+}
+
 // Supabase connection
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
 const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY!
@@ -102,7 +125,7 @@ function generateShippingData() {
   const generateSensorReadings = () => {
     if (!isIoTEnabled) return null
 
-    const readings = []
+    const readings: SensorReading[] = []
     const startDate = new Date(shippingDate)
     const endDate = actualDelivery ? new Date(actualDelivery) : new Date(estimatedDelivery)
     const totalDuration = endDate.getTime() - startDate.getTime()
@@ -160,9 +183,9 @@ function generateShippingData() {
   }
 
   // Helper functions for location generation
-  function getRandomCoordinate(country, type) {
+  function getRandomCoordinate(country: string, type: "lat" | "lng") {
     // Simplified country coordinate ranges
-    const coordinates = {
+    const coordinates: Record<string, { lat: number[]; lng: number[] }> = {
       US: { lat: [25, 48], lng: [-125, -70] },
       CA: { lat: [43, 60], lng: [-130, -60] },
       UK: { lat: [50, 58], lng: [-8, 2] },
@@ -176,7 +199,7 @@ function generateShippingData() {
     return range[0] + Math.random() * (range[1] - range[0])
   }
 
-  function interpolateCoordinate(start, end, progress) {
+  function interpolateCoordinate(start: number, end: number, progress: number) {
     return start + (end - start) * progress
   }
 
@@ -188,7 +211,7 @@ function generateShippingData() {
         sensor_type: ["basic", "advanced", "premium"][Math.floor(Math.random() * 3)],
         location_tracking: generateLocationHistory(),
         sensor_readings: generateSensorReadings(),
-        alerts: [],
+        alerts: [] as IoTAlert[],
         is_refrigerated: isRefrigerated,
       }
     : null
@@ -204,7 +227,8 @@ function generateShippingData() {
       iotData.alerts.push({
         type: "temperature_excursion",
         severity: "high",
-        timestamp: iotData.sensor_readings.find((r) => r.temperature.value === maxTemp).timestamp,
+        // maxTemp comes from these same readings, so a match always exists
+        timestamp: iotData.sensor_readings.find((r) => r.temperature.value === maxTemp)!.timestamp,
         message: `Temperature exceeded safe range: ${maxTemp.toFixed(1)}°C`,
         threshold: 8,
       })
@@ -304,7 +328,7 @@ function createShippingDescription(shippingData: any): string {
 
     // Add sensor readings summary
     if (shippingData.iot_data.sensor_readings && shippingData.iot_data.sensor_readings.length > 0) {
-      const readings = shippingData.iot_data.sensor_readings
+      const readings: SensorReading[] = shippingData.iot_data.sensor_readings
 
       // Calculate min, max, avg temperature
       const temperatures = readings.map((r) => r.temperature.value)
@@ -331,7 +355,7 @@ function createShippingDescription(shippingData: any): string {
     // Add alerts
     if (shippingData.iot_data.alerts && shippingData.iot_data.alerts.length > 0) {
       description += `\n    Alerts: ${shippingData.iot_data.alerts.length} detected`
-      shippingData.iot_data.alerts.forEach((alert) => {
+      shippingData.iot_data.alerts.forEach((alert: IoTAlert) => {
         description += `\n    - ${alert.type} (${alert.severity}): ${alert.message}`
       })
     }

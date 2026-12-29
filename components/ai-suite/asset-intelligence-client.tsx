@@ -25,6 +25,7 @@ import {
 import type { CreateAsset } from "@/lib/schemas/asset-intelligence"
 import { getActiveWorkflows } from "@/app/actions/asset-workflow-actions"
 import { saveToLearningLayer } from "@/app/actions/learning-layer-actions"
+import { useLearningLayerSettings } from "@/lib/hooks/use-learning-layer-settings"
 import { ComprehensiveAssetDialog } from "@/components/asset-intelligence/comprehensive-asset-dialog"
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card"
@@ -89,7 +90,7 @@ interface Asset {
   name: string
   description?: string
   asset_type: "equipment" | "vehicle" | "container" | "device" | "infrastructure" | "inventory" | "digital" | "building"
-  category?: string
+  category?: string | null
   status: "active" | "inactive" | "maintenance" | "retired" | "lost"
   current_value?: number
   iot_sensor_id?: string
@@ -135,7 +136,7 @@ interface AssetIntelligenceAgent {
   created_at: string
   is_active?: boolean
   system_prompt?: string
-  category?: string
+  category?: string | null
 }
 
 interface RunningWorkflow {
@@ -200,6 +201,7 @@ export function AssetIntelligenceClient({
   const [selectedDataStreams, setSelectedDataStreams] = useState<string[]>([])
   const [isExecutingAgent, setIsExecutingAgent] = useState(false)
   const [saveToLearning, setSaveToLearning] = useState(false)
+  const { settings: learningSettings } = useLearningLayerSettings()
   const [assetsLoading, setAssetsLoading] = useState(false)
   const [assetsError, setAssetsError] = useState<string | null>(null)
   const [availableAssets, setAvailableAssets] = useState<Asset[]>([])
@@ -328,15 +330,15 @@ export function AssetIntelligenceClient({
 
   const handleEditInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target
-    setEditFormData((prev) => ({ ...prev, [name]: value }))
+    setEditFormData((prev: any) => ({ ...prev, [name]: value }))
   }
 
   const handleEditSelectChange = (name: string, value: string) => {
-    setEditFormData((prev) => ({ ...prev, [name]: value }))
+    setEditFormData((prev: any) => ({ ...prev, [name]: value }))
   }
 
   const handleEditSliderChange = (name: string, value: number[]) => {
-    setEditFormData((prev) => ({ ...prev, [name]: value[0] }))
+    setEditFormData((prev: any) => ({ ...prev, [name]: value[0] }))
   }
 
   const handleUpdateAssetAgent = async () => {
@@ -358,8 +360,11 @@ export function AssetIntelligenceClient({
         description: editFormData.description,
         system_prompt: editFormData.system_prompt,
         model_id: editFormData.model_id,
-        temperature: editFormData.temperature,
-        max_tokens: editFormData.max_tokens,
+        parameters: {
+          ...((selectedAgent as any).parameters ?? {}),
+          temperature: editFormData.temperature,
+          max_tokens: editFormData.max_tokens,
+        },
         tools: validTools,
       })
 
@@ -539,7 +544,7 @@ export function AssetIntelligenceClient({
       if (result.success) {
         setExecutionResult(result.data)
 
-        if (saveToLearning && result.data) {
+        if ((saveToLearning || learningSettings.autoSave) && result.data) {
           const learningResult = await saveToLearningLayer({
             name: `Asset Intelligence Agent: ${selectedAgent.name}`,
             description: `Execution of asset intelligence agent ${selectedAgent.name} with prompt: ${executionPrompt.substring(0, 100)}...`,
@@ -566,7 +571,12 @@ export function AssetIntelligenceClient({
             tags: ["asset-intelligence-agent", selectedAgent.name, ...selectedTables, ...selectedEndpoints],
           })
 
-          if (learningResult.success) {
+          if (learningResult.skipped) {
+            toast({
+              title: "Not saved to Learning Layer",
+              description: learningResult.reason,
+            })
+          } else if (learningResult.success) {
             toast({
               title: "Saved to Learning Layer",
               description: "This execution has been saved for future AI optimization.",
@@ -768,12 +778,10 @@ export function AssetIntelligenceClient({
   const handleExecuteWorkflow = async (workflowId: string, assetIds: string[]) => {
     try {
       setIsExecutingWorkflow(true)
-      const formData = new FormData()
-      formData.append("workflowId", workflowId)
-      formData.append("input", JSON.stringify({ asset_ids: assetIds }))
-      formData.append("options", JSON.stringify({ autonomous_mode: true, learning_enabled: true }))
-
-      const result = await executeWorkflow(formData)
+      const result = await executeWorkflow(workflowId, {
+        asset_ids: assetIds,
+        options: { autonomous_mode: true, learning_enabled: true },
+      })
 
       if (result.success) {
         toast({

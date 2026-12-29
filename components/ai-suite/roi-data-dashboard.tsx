@@ -49,6 +49,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Progress } from "@/components/ui/progress"
+import { RealizedRoiPanel } from "@/components/ai-suite/realized-roi-panel"
 import {
   getROIAssessments,
   getROIDashboardStats,
@@ -382,7 +383,15 @@ export function ROIDataDashboard() {
           <TabsTrigger value="trends" className="data-[state=active]:bg-background data-[state=active]:shadow-sm">
             Trends
           </TabsTrigger>
+          <TabsTrigger value="realized" className="data-[state=active]:bg-background data-[state=active]:shadow-sm">
+            Realized
+          </TabsTrigger>
         </TabsList>
+
+        {/* Realized Tab */}
+        <TabsContent value="realized" className="space-y-6">
+          <RealizedRoiPanel />
+        </TabsContent>
 
         {/* Overview Tab */}
         <TabsContent value="overview" className="space-y-6">
@@ -597,7 +606,7 @@ export function ROIDataDashboard() {
                     <XAxis type="number" tick={{ fontSize: 12 }} />
                     <YAxis dataKey="industry" type="category" tick={{ fontSize: 11 }} width={100} />
                     <Tooltip
-                      formatter={(value: number, name: string) => [
+                      formatter={(value, name) => [
                         name === "avgROI" ? `${value}%` : `$${value}K`,
                         name === "avgROI" ? "Avg ROI" : "Avg Savings",
                       ]}
@@ -671,7 +680,7 @@ export function ROIDataDashboard() {
                       <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 12 }} />
                       <Tooltip
                         labelFormatter={(label) => new Date(label).toLocaleDateString()}
-                        formatter={(value: number, name: string) => [
+                        formatter={(value, name) => [
                           name === "avgROI" ? `${value}%` : value,
                           name === "avgROI" ? "Avg ROI" : "Assessments",
                         ]}
@@ -726,7 +735,7 @@ export function ROIDataDashboard() {
                     />
                     <Tooltip
                       labelFormatter={(label) => new Date(label).toLocaleDateString()}
-                      formatter={(value: number) => [formatCurrency(value), "Savings"]}
+                      formatter={(value) => [formatCurrency(Number(value)), "Savings"]}
                     />
                     <Bar dataKey="totalSavings" fill="hsl(var(--chart-3))" radius={[4, 4, 0, 0]} />
                   </BarChart>

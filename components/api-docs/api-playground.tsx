@@ -316,7 +316,8 @@ const API_ENDPOINTS: APIEndpoint[] = [
     method: "POST",
     path: "/stablecoins/{stablecoinId}/mint",
     name: "Mint Stablecoin",
-    description: "Mint new stablecoin tokens with USDC backing",
+    description:
+      "Mint new stablecoin tokens with USDC backing. Collateral is verified before every mint. Recipient address screening is not performed here; it is available through the AetherNet enterprise pilot.",
     category: "Stablecoins",
     params: [{ name: "stablecoinId", type: "string", required: true, description: "Stablecoin ID" }],
     bodyParams: [

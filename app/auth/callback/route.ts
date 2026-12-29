@@ -1,4 +1,6 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server"
+import { createAdminClient } from "@/lib/supabase/admin"
+import { provisionStarterPack } from "@/lib/starter-pack/provision"
 import { NextResponse } from "next/server"
 
 export async function GET(request: Request) {
@@ -34,6 +36,13 @@ export async function GET(request: Request) {
             .replace(/\s+/g, "_"),
           updated_at: new Date().toISOString(),
         })
+
+        // Best effort: a failure here must never block sign-in. The dashboard card offers a manual retry.
+        try {
+          await provisionStarterPack(createAdminClient(), user.id)
+        } catch (provisionError) {
+          console.error("Starter pack provisioning failed for new user:", provisionError)
+        }
       }
 
       return NextResponse.redirect(new URL(next, requestUrl.origin))

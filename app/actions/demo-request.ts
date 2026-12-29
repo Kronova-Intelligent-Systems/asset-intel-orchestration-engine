@@ -18,7 +18,7 @@ export async function sendDemoRequest(data: DemoRequestData) {
       from: "Kronova Demo <demo@kronova.io>",
       to: ["demo@kronova.io"],
       subject: `Demo Request from ${name}`,
-      reply_to: email,
+      replyTo: email,
       text: `
 Name: ${name}
 Email: ${email}

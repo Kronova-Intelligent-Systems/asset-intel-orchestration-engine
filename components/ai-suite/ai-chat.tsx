@@ -81,7 +81,7 @@ export function AIChat({ user, aiModels }: AIChatProps) {
         messages: messages
           .filter((msg) => msg.role !== "system")
           .concat(userMessage)
-          .map(({ role, content }) => ({ role, content })),
+          .map(({ role, content }) => ({ role: role as "user" | "assistant", content })),
         model: selectedModel,
         temperature,
       })
@@ -91,7 +91,7 @@ export function AIChat({ user, aiModels }: AIChatProps) {
           ...prev,
           {
             role: "assistant",
-            content: result.response,
+            content: result.response ?? "",
             timestamp: new Date(),
           },
         ])

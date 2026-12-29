@@ -5,7 +5,27 @@ import { Database } from "../../../src/types/supabase-types"; // Path to your ty
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
+const webhookSecret = Deno.env.get("AP2_WEBHOOK_SECRET");
+
+function timingSafeEqual(a: string, b: string): boolean {
+  const encoder = new TextEncoder();
+  const left = encoder.encode(a);
+  const right = encoder.encode(b);
+  let diff = left.length ^ right.length;
+  for (let i = 0; i < Math.max(left.length, right.length); i++) {
+    diff |= (left[i] ?? 0) ^ (right[i] ?? 0);
+  }
+  return diff === 0;
+}
+
 serve(async (req) => {
+  // Fail closed: only the database webhook that knows the shared secret may write mandates
+  // with the service-role client.
+  const provided = req.headers.get("x-webhook-secret") ?? "";
+  if (!webhookSecret || !timingSafeEqual(provided, webhookSecret)) {
+    return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 });
+  }
+
   try {
     const supabase = createClient<Database>(supabaseUrl, supabaseServiceKey);
     const { type, record } = await req.json();
@@ -73,6 +93,6 @@ serve(async (req) => {
 
   } catch (error) {
     console.error("Error processing AP2 Mandate:", error);
-    return new Response(JSON.stringify({ error: error.message }), { status: 500 });
+    return new Response(JSON.stringify({ error: "Failed to process mandate" }), { status: 500 });
   }
 });

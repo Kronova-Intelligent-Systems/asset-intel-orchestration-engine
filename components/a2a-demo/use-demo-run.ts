@@ -1,18 +1,29 @@
 "use client"
 
 import { useCallback, useRef, useState } from "react"
-import type { DemoEvent, DemoResult, DemoStep, EngineId, ScenarioId } from "@/lib/aethernet-demo/types"
+import type { DemoEvent, DemoKind, DemoResult, DemoStep, EngineId, ScenarioId, WorkOrderScenarioId } from "@/lib/aethernet-demo/types"
 
 export type RunStatus = "idle" | "running" | "done" | "error"
 
-export function useDemoRun() {
+export const MEMBER_DEMO_ENDPOINT = "/api/v1/aethernet-demo"
+export const PUBLIC_DEMO_ENDPOINT = "/api/public/aethernet-demo"
+
+export function useDemoRun(endpoint: string = MEMBER_DEMO_ENDPOINT) {
   const [steps, setSteps] = useState<DemoStep[]>([])
   const [result, setResult] = useState<DemoResult | null>(null)
   const [status, setStatus] = useState<RunStatus>("idle")
   const [error, setError] = useState<string | null>(null)
   const controllerRef = useRef<AbortController | null>(null)
 
-  const run = useCallback(async (scenario: ScenarioId, engine: EngineId = "standin") => {
+  const reset = useCallback(() => {
+    controllerRef.current?.abort()
+    setSteps([])
+    setResult(null)
+    setError(null)
+    setStatus("idle")
+  }, [])
+
+  const run = useCallback(async (scenario: ScenarioId | WorkOrderScenarioId, engine: EngineId = "standin", kind: DemoKind = "procurement") => {
     controllerRef.current?.abort()
     const controller = new AbortController()
     controllerRef.current = controller
@@ -34,10 +45,10 @@ export function useDemoRun() {
     }
 
     try {
-      const response = await fetch("/api/v1/aethernet-demo", {
+      const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ scenario, engine }),
+        body: JSON.stringify({ kind, scenario, engine }),
         signal: controller.signal,
       })
 
@@ -66,7 +77,7 @@ export function useDemoRun() {
       setError(caught instanceof Error ? caught.message : "The demo could not start.")
       setStatus("error")
     }
-  }, [])
+  }, [endpoint])
 
-  return { steps, result, status, error, run }
+  return { steps, result, status, error, run, reset }
 }

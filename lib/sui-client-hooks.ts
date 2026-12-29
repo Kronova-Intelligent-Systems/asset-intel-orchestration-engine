@@ -22,6 +22,7 @@ import {
 // This file uses React hooks and must only be imported in client components
 export const { networkConfig, useNetworkVariable, useNetworkVariables } = createNetworkConfig({
   mainnet: {
+    network: "mainnet",
     url: getJsonRpcFullnodeUrl("mainnet"),
     variables: {
       snsPackageId: SNS_PACKAGE_ID,
@@ -29,6 +30,7 @@ export const { networkConfig, useNetworkVariable, useNetworkVariables } = create
     },
   },
   testnet: {
+    network: "testnet",
     url: getJsonRpcFullnodeUrl("testnet"),
     variables: {
       snsPackageId: SNS_PACKAGE_ID,
@@ -36,6 +38,7 @@ export const { networkConfig, useNetworkVariable, useNetworkVariables } = create
     },
   },
   devnet: {
+    network: "devnet",
     url: getJsonRpcFullnodeUrl("devnet"),
     variables: {
       snsPackageId: SNS_PACKAGE_ID,
@@ -43,6 +46,7 @@ export const { networkConfig, useNetworkVariable, useNetworkVariables } = create
     },
   },
   localnet: {
+    network: "localnet",
     url: "http://127.0.0.1:9000",
     variables: {
       snsPackageId: SNS_PACKAGE_ID,

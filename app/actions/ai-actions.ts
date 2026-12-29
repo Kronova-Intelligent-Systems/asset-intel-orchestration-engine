@@ -276,11 +276,6 @@ export async function executeAgent({
       console.log("[v0] Added endpoints context:", endpoints)
     }
 
-    if (includeLearningData) {
-      additionalContext += `\n\nNote: Include learning data and historical patterns in your analysis.`
-      console.log("[v0] Including learning data context")
-    }
-
     if (dataStreamIds && dataStreamIds.length > 0) {
       additionalContext += `\n\nData Stream IDs for context: ${dataStreamIds.join(", ")}`
       console.log("[v0] Added data streams context:", dataStreamIds)
@@ -291,7 +286,11 @@ export async function executeAgent({
     const fullPrompt = `${assetContext}${additionalContext}\n\n${prompt}`
     console.log("[v0] Full prompt with all context, length:", fullPrompt.length)
 
-    const result = await agentSystem.executeAgent(agentId, fullPrompt, { verbose: true, userId: user.id })
+    const result = await agentSystem.executeAgent(agentId, fullPrompt, {
+      verbose: true,
+      userId: user.id,
+      useLearning: includeLearningData,
+    })
 
     console.log("[v0] Agent execution result:", result)
 
@@ -1711,11 +1710,11 @@ export async function addManagedDbToConnections(
     return { success: false, error: "Service role key not found for this managed database." }
   }
 
-  const connectionData: CreateDatabaseConnectionInput = {
+  const connectionData = {
     user_id: user.id,
     name: `${managedProject.display_name} (Managed)`,
     description: `Managed Supabase project: ${managedProject.supabase_project_ref}`,
-    connection_type: "postgresql", // Supabase uses PostgreSQL
+    connection_type: "postgresql" as const, // Supabase uses PostgreSQL
     host: managedProject.db_host,
     port: 5432, // Default Supabase DB port
     database_name: "postgres", // Default Supabase DB name

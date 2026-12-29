@@ -6,7 +6,7 @@ import type { NextRequest } from "next/server"
 import { createServerSupabaseClient } from "@/lib/supabase/server"
 import { validateAPIAuth, apiError, apiSuccess } from "@/lib/auth/api-auth"
 
-export async function GET(request: NextRequest, { params }: { params: { tokenId: string } }) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ tokenId: string }> }) {
   try {
     const auth = await validateAPIAuth(request, ["read:tokenization"])
 
@@ -23,7 +23,7 @@ export async function GET(request: NextRequest, { params }: { params: { tokenId:
         assets (*),
         fractionalization_pools (*)
       `)
-      .eq("id", params.tokenId)
+      .eq("id", (await params).tokenId)
       .eq("user_id", auth.userId!)
       .single()
 
@@ -38,7 +38,7 @@ export async function GET(request: NextRequest, { params }: { params: { tokenId:
   }
 }
 
-export async function PATCH(request: NextRequest, { params }: { params: { tokenId: string } }) {
+export async function PATCH(request: NextRequest, { params }: { params: Promise<{ tokenId: string }> }) {
   try {
     const auth = await validateAPIAuth(request, ["write:tokenization"])
 
@@ -54,7 +54,7 @@ export async function PATCH(request: NextRequest, { params }: { params: { tokenI
     const { data: existing } = await supabase
       .from("asset_tokens")
       .select("metadata")
-      .eq("id", params.tokenId)
+      .eq("id", (await params).tokenId)
       .eq("user_id", auth.userId!)
       .single()
 
@@ -71,7 +71,7 @@ export async function PATCH(request: NextRequest, { params }: { params: { tokenI
     const { data, error } = await supabase
       .from("asset_tokens")
       .update(updates)
-      .eq("id", params.tokenId)
+      .eq("id", (await params).tokenId)
       .eq("user_id", auth.userId!)
       .select()
       .single()

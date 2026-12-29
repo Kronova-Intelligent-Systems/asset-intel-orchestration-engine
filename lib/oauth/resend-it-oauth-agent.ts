@@ -5,6 +5,7 @@
  */
 
 import { createServerSupabaseClient } from "@/lib/supabase/server"
+import type { KronovaOAuthConfig } from "./kronova-oauth-agent"
 
 /** @deprecated Use KronovaOAuthConfig instead. */
 export type ResendItOAuthConfig = KronovaOAuthConfig

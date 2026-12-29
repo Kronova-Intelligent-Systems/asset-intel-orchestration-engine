@@ -24,6 +24,6 @@ export const createSupabaseProjectFormSchema = z.object({
     .min(3, "Project name must be at least 3 characters")
     .max(30)
     .regex(/^[a-z0-9-]+$/, "Project name can only contain lowercase letters, numbers, and hyphens."),
-  region: z.enum(regionValues, { errorMap: () => ({ message: "Invalid region selected." }) }),
+  region: z.enum(regionValues, { message: "Invalid region selected." }),
   dbPass: z.string().min(8, "Password must be at least 8 characters").max(64),
 })

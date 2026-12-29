@@ -1,6 +1,7 @@
 import { FlaskConical } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
+import { PILOT } from "@/lib/pilot/config"
 import type { CheckState } from "@/lib/iot/metrics"
 import {
   CRITICALITY_DESCRIPTION,
@@ -93,13 +94,26 @@ export function SettlementBadge({ status }: { status: SettlementStatus }) {
   )
 }
 
-export function SampleDataNotice({ reason, subject = "devices" }: { reason: SampleReason | null; subject?: string }) {
+export function SampleDataNotice({
+  reason,
+  subject = "devices",
+  detail: detailOverride,
+  showPilotLink = false,
+}: {
+  reason: SampleReason | null
+  subject?: string
+  /** Replaces the default sentence when the data is never live, for example a scripted simulation. */
+  detail?: string
+  /** Points readers who want live QUAS and KVS settlement to the enterprise pilot. */
+  showPilotLink?: boolean
+}) {
   const detail =
-    reason === "unavailable"
+    detailOverride ??
+    (reason === "unavailable"
       ? `Live ${subject} could not be loaded, so illustrative sample data is shown.`
       : reason === "empty"
         ? `No ${subject} are registered to your account yet. Illustrative sample data is shown until they are.`
-        : `Illustrative sample data. Live ${subject} will replace it once connected.`
+        : `Illustrative sample data, not a live feed.`)
 
   return (
     <div
@@ -110,6 +124,21 @@ export function SampleDataNotice({ reason, subject = "devices" }: { reason: Samp
       <p className="text-muted-foreground">
         <span className="font-medium text-foreground">Sample data. </span>
         {detail}
+        {showPilotLink && (
+          <>
+            {" "}
+            Running this against real sensors with live AetherNet QUAS and KVS settlement is part of the{" "}
+            <a
+              href={PILOT.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-foreground underline underline-offset-4"
+            >
+              {PILOT.shortName}
+            </a>
+            .
+          </>
+        )}
       </p>
     </div>
   )

@@ -164,9 +164,18 @@ export async function transferAssetsToServiceAccount(
     // Tag API keys with the service account ID in scopes metadata
     let transferred = 0
     for (const keyId of keyIds) {
+      const { data: key } = await supabase
+        .from("api_keys")
+        .select("scopes")
+        .eq("id", keyId)
+        .eq("user_id", user.id)
+        .maybeSingle()
+      if (!key) continue
+
+      const keptScopes = ((key.scopes ?? []) as string[]).filter((scope) => !scope.startsWith("service_account:"))
       const { error } = await supabase
         .from("api_keys")
-        .update({ scopes: [`service_account:${serviceAccountId}`] })
+        .update({ scopes: [...keptScopes, `service_account:${serviceAccountId}`] })
         .eq("id", keyId)
         .eq("user_id", user.id)
 

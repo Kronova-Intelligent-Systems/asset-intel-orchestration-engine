@@ -19,7 +19,7 @@ export async function GET(request: Request) {
       .in("model_id", manifestIds)
 
     if (selectError) {
-      return NextResponse.json({ error: selectError.message }, { status: 500 })
+      return NextResponse.json({ error: "Failed to read existing models" }, { status: 500 })
     }
 
     const existingIds = new Set((existing ?? []).map((row) => row.model_id))

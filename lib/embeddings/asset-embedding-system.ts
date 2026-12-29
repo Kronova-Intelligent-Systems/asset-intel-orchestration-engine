@@ -426,17 +426,17 @@ export class AssetEmbeddingSystem extends EmbeddingSystem {
     }
 
     // Include specifications
-    if (Object.keys(asset.specifications).length > 0) {
+    if (Object.keys(asset.specifications ?? {}).length > 0) {
       parts.push(`Specifications: ${JSON.stringify(asset.specifications, null, 2)}`)
     }
 
     // Include ESG metrics
-    if (Object.keys(asset.esg_metrics).length > 0) {
+    if (Object.keys(asset.esg_metrics ?? {}).length > 0) {
       parts.push(`ESG Metrics: ${JSON.stringify(asset.esg_metrics, null, 2)}`)
     }
 
     // Include compliance data
-    if (Object.keys(asset.compliance_data).length > 0) {
+    if (Object.keys(asset.compliance_data ?? {}).length > 0) {
       parts.push(`Compliance Data: ${JSON.stringify(asset.compliance_data, null, 2)}`)
     }
 

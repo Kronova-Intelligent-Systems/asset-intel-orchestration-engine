@@ -1,6 +1,34 @@
 import { defaultCache } from "@/lib/service-worker/cache"
 
-declare const self: ServiceWorkerGlobalScope
+// The project compiles with the DOM lib, which has no service worker event types,
+// so declare only what this file uses instead of adding the conflicting webworker lib.
+interface ExtendableEventLike extends Event {
+  waitUntil(promise: Promise<unknown>): void
+}
+
+interface FetchEventLike extends ExtendableEventLike {
+  request: Request
+  respondWith(response: Promise<Response | undefined> | Response): void
+}
+
+interface MessageEventLike extends ExtendableEventLike {
+  data: { type?: string } | null
+}
+
+interface PushEventLike extends ExtendableEventLike {
+  data: { text(): string } | null
+}
+
+interface ServiceWorkerScopeLike {
+  registration: ServiceWorkerRegistration
+  skipWaiting(): Promise<void>
+  addEventListener(type: "install" | "activate", listener: (event: ExtendableEventLike) => void): void
+  addEventListener(type: "fetch", listener: (event: FetchEventLike) => void): void
+  addEventListener(type: "message", listener: (event: MessageEventLike) => void): void
+  addEventListener(type: "push", listener: (event: PushEventLike) => void): void
+}
+
+declare const self: ServiceWorkerScopeLike
 
 // Create a unique cache name for this deployment
 const CACHE = `app-cache-${self.registration.scope}`
@@ -76,6 +104,8 @@ self.addEventListener("message", (event) => {
 
 // Listen to push notifications
 self.addEventListener("push", (event) => {
+  if (!event.data) return
+
   const data = JSON.parse(event.data.text())
 
   event.waitUntil(

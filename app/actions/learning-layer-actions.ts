@@ -2,8 +2,9 @@
 
 import { LearningLayerSystem, type LearningDataInput } from "@/lib/ai/learning-layer-system"
 import { createServerSupabaseClient } from "@/lib/supabase/server"
+import type { SaveLearningResult } from "@/lib/ai/learning-layer-settings"
 
-export async function saveToLearningLayer(input: LearningDataInput) {
+export async function saveToLearningLayer(input: LearningDataInput): Promise<SaveLearningResult> {
   try {
     const supabase = await createServerSupabaseClient()
     const {

@@ -10,7 +10,7 @@ import {
   syncCrmData,
   authenticateCrmProvider,
 } from "@/app/actions/crm"
-import type { CrmConnection, CreateCrmConnection, UpdateCrmConnection, CrmAuth } from "@/lib/schemas/crm"
+import type { CrmConnection, CreateCrmConnectionInput, UpdateCrmConnection, CrmAuth } from "@/lib/schemas/crm"
 
 // Hook for fetching CRM connections
 export function useCrmConnections() {
@@ -59,7 +59,7 @@ export function useCreateCrmConnection() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: async (connectionData: CreateCrmConnection) => {
+    mutationFn: async (connectionData: CreateCrmConnectionInput) => {
       const result = await createCrmConnection(connectionData)
       if (!result.success) {
         throw new Error(result.error)

@@ -80,10 +80,11 @@ export function ConnectionForm({ initialData, onSuccess }: ConnectionFormProps) 
   // Handle manual form submission
   const onManualSubmit = async (data: z.infer<typeof manualFormSchema>) => {
     try {
-      if (initialData) {
-        await updateMutation.mutateAsync(data)
+      if (initialData?.id) {
+        await updateMutation.mutateAsync({ ...data, id: initialData.id })
       } else {
-        await createMutation.mutateAsync(data)
+        const { id: _id, ...createData } = data
+        await createMutation.mutateAsync(createData)
       }
       onSuccess?.()
     } catch (error) {

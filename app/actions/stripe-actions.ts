@@ -2,7 +2,8 @@
 
 import { stripe } from "@/lib/stripe"
 import { createServerSupabaseClient } from "@/lib/supabase/server"
-import { headers } from "next/headers"
+import { resolveAppOrigin } from "@/lib/security/app-origin"
+import { isAdminUser } from "@/lib/auth/require-admin"
 import { getTokenUsageForPeriod, backfillUnsentMeterEvents } from "@/lib/stripe/metering"
 
 export async function createCheckoutSession(priceId: string) {
@@ -18,7 +19,13 @@ export async function createCheckoutSession(priceId: string) {
       return { error: "Unauthorized", url: null }
     }
 
-    console.log("[v0] User authenticated:", user.id)
+    if (typeof priceId !== "string" || !/^price_[A-Za-z0-9]{6,100}$/.test(priceId)) {
+      return { error: "Invalid plan selected", url: null }
+    }
+    const price = await stripe.prices.retrieve(priceId)
+    if (!price.active || price.type !== "recurring") {
+      return { error: "Invalid plan selected", url: null }
+    }
     const { data: profile } = await supabase.from("profiles").select("stripe_customer_id").eq("id", user.id).single()
 
     let customerId = profile?.stripe_customer_id
@@ -33,13 +40,7 @@ export async function createCheckoutSession(priceId: string) {
       await supabase.from("profiles").update({ stripe_customer_id: customerId }).eq("id", user.id)
     }
 
-    const headersList = await headers()
-    // Prefer the forwarded host (set by Vercel edge) over the raw origin header
-    // so the success/cancel URLs resolve to the correct production domain even
-    // when the action is called from within the v0 preview iframe.
-    const host = headersList.get("x-forwarded-host") || headersList.get("host")
-    const proto = headersList.get("x-forwarded-proto") || "https"
-    const origin = host ? `${proto}://${host}` : "http://localhost:3000"
+    const origin = await resolveAppOrigin()
 
     const session = await stripe.checkout.sessions.create({
       payment_method_types: ["card"],
@@ -63,7 +64,7 @@ export async function createCheckoutSession(priceId: string) {
     return { error: "Failed to create checkout session", url: null }
   } catch (error: any) {
     console.error("Error creating checkout session:", error)
-    return { error: error.message || "Failed to create checkout session", url: null }
+    return { error: "Failed to create checkout session", url: null }
   }
 }
 
@@ -85,8 +86,7 @@ export async function createStripePortalSession() {
       return { error: "No billing account found" }
     }
 
-    const headersList = await headers()
-    const origin = headersList.get("origin") || "http://localhost:3000"
+    const origin = await resolveAppOrigin()
     const portalSession = await stripe.billingPortal.sessions.create({
       customer: profile.stripe_customer_id,
       return_url: `${origin}/ai-suite/subscriptions`,
@@ -99,7 +99,7 @@ export async function createStripePortalSession() {
     return { error: "Failed to create portal session" }
   } catch (error: any) {
     console.error("Error creating portal session:", error)
-    return { error: error.message || "Failed to create portal session" }
+    return { error: "Failed to create portal session" }
   }
 }
 
@@ -186,17 +186,12 @@ export async function triggerMeterEventBackfill(): Promise<{
   error?: string
 }> {
   try {
-    const supabase = await createServerSupabaseClient()
-    const {
-      data: { user },
-    } = await supabase.auth.getUser()
-
-    if (!user) return { processed: 0, succeeded: 0, failed: 0, error: "Unauthorized" }
+    if (!(await isAdminUser())) return { processed: 0, succeeded: 0, failed: 0, error: "Forbidden" }
 
     const result = await backfillUnsentMeterEvents()
     return result
   } catch (error: any) {
     console.error("Error triggering meter backfill:", error)
-    return { processed: 0, succeeded: 0, failed: 0, error: error.message }
+    return { processed: 0, succeeded: 0, failed: 0, error: "Failed to trigger meter backfill" }
   }
 }

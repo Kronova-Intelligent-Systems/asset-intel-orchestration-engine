@@ -27,7 +27,7 @@ export function PlatformHero() {
             </Link>
           </Button>
           <Button asChild size="lg" variant="outline">
-            <Link href="/login?redirect=/ai-suite/a2a-demo">Open the live settlement demo</Link>
+            <Link href="/demo">Open the live settlement demo</Link>
           </Button>
         </div>
         <p className="text-sm text-muted-foreground">

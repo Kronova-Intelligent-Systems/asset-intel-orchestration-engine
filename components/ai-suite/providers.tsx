@@ -15,7 +15,7 @@ interface AISuiteContextType {
     aiModels: any[]
     agents: any[]
     workflows: any[]
-    embeddings: any[]
+    embeddings?: any[]
   }
 }
 
@@ -36,7 +36,11 @@ interface AISuiteProvidersProps {
     aiModels: any[]
     agents: any[]
     workflows: any[]
-    embeddings: any[]
+    embeddings?: any[]
+    systemAgentTemplates?: any[]
+    systemWorkflowTemplates?: any[]
+    assets?: any[]
+    assetAnalytics?: any[]
   }
 }
 

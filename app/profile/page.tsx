@@ -29,8 +29,7 @@ export default async function ProfilePage() {
       console.error("Error fetching profile:", error)
       // Create a default profile
       profile = {
-        id: user.id,
-        name: user.user_metadata?.name || "",
+        full_name: user.user_metadata?.name || "",
         email: user.email || "",
         company: user.user_metadata?.company || "",
         website: user.user_metadata?.website || "",

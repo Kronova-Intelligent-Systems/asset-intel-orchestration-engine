@@ -13,3 +13,7 @@ node_modules
 # Pitch decks, financial analysis, personnel docs, rebrand artifacts, and other
 # internal-only markdown now live under internal/ (kept out of git entirely).
 internal/
+
+# Kronova post-quantum private keys and registration bodies
+kronova-pqc-*.key.json
+registration.json

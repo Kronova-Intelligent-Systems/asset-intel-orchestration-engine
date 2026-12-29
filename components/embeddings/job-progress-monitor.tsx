@@ -264,7 +264,7 @@ export function JobProgressMonitor({ jobId, userId, onJobComplete, autoRefresh =
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <p className="text-sm font-medium text-muted-foreground">Job Type</p>
-                <p className="capitalize">{job.job_type}</p>
+                <p className="capitalize">{job.type}</p>
               </div>
               <div>
                 <p className="text-sm font-medium text-muted-foreground">Status</p>

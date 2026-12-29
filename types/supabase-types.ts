@@ -2471,6 +2471,11 @@ export type Database = {
       }
       assets: {
         Row: {
+          asset_class: string | null
+          currency: string | null
+          financial_data: Json | null
+          identifiers: Json | null
+          quantity: number | null
           ai_agent_config: Json | null
           asset_id: string
           asset_type: string
@@ -2518,6 +2523,11 @@ export type Database = {
           workflow_settings: Json | null
         }
         Insert: {
+          asset_class?: string | null
+          currency?: string | null
+          financial_data?: Json | null
+          identifiers?: Json | null
+          quantity?: number | null
           ai_agent_config?: Json | null
           asset_id: string
           asset_type: string
@@ -2565,6 +2575,11 @@ export type Database = {
           workflow_settings?: Json | null
         }
         Update: {
+          asset_class?: string | null
+          currency?: string | null
+          financial_data?: Json | null
+          identifiers?: Json | null
+          quantity?: number | null
           ai_agent_config?: Json | null
           asset_id?: string
           asset_type?: string

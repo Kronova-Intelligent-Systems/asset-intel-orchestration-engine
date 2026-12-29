@@ -2,24 +2,31 @@ import type { MetadataRoute } from "next"
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Kronova Intelligent Systems",
+    name: "Kronova: Post-Quantum Secure Agent Commerce",
     short_name: "Kronova",
     description:
-      "The world's most advanced Vertical AI Agent Platform. Built on AetherNet and AetherChain, Kronova provides a unified foundation for any industry. AetherNet's secure AI agents standardize intelligent communication. AetherChain offers an immutable trust layer. Together with our AI Business Suite, we deliver unprecedented efficiency, measurable ROI, and verifiable automation.",
+      "AI agents negotiate, sign and settle payments. Mandates are sealed with ML-KEM, signed with ML-DSA, checked by deterministic policy outside the LLM, and settled on Canton.",
     start_url: "/",
     display: "standalone",
     background_color: "#ffffff",
     theme_color: "#0047AB",
     icons: [
+      { src: "/icons/icon-192x192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/icons/icon-512x512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/logos/kronova-logo-icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
+    ],
+    shortcuts: [
       {
-        src: "/logos/kronova-logo-icon.svg",
-        sizes: "192x192",
-        type: "image/svg+xml",
+        name: "Live A2A settlement demo",
+        short_name: "A2A demo",
+        url: "/ai-suite/a2a-demo",
+        icons: [{ src: "/icons/icon-192x192.png", sizes: "192x192", type: "image/png" }],
       },
       {
-        src: "/logos/kronova-logo-icon.svg",
-        sizes: "512x512",
-        type: "image/svg+xml",
+        name: "AI Business Suite",
+        short_name: "AI Suite",
+        url: "/ai-suite",
+        icons: [{ src: "/icons/icon-192x192.png", sizes: "192x192", type: "image/png" }],
       },
     ],
   }

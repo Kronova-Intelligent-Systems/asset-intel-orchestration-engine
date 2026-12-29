@@ -2,8 +2,42 @@ import type { Metadata } from "next"
 import { TeamMember } from "@/components/team-member"
 
 export const metadata: Metadata = {
-  title: "About | Kronova",
-  description: "Learn about our mission and team at Kronova.",
+  title: "About",
+  description:
+    "Meet the Kronova team building post-quantum secure agent commerce: AI agents that negotiate, sign and settle payments with sealed, signed mandates and Canton settlement.",
+  alternates: { canonical: "/about" },
+  openGraph: {
+    type: "website",
+    siteName: "Kronova Intelligent Systems",
+    title: "About",
+    description:
+      "Meet the Kronova team building post-quantum secure agent commerce.",
+    url: "/about",
+    images: [
+      {
+        url: "/opengraph-image",
+        width: 1200,
+        height: 630,
+        alt: "Kronova: post-quantum secure agent commerce",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "About",
+    description:
+      "Meet the Kronova team building post-quantum secure agent commerce.",
+    images: [
+      {
+        url: "/twitter-image",
+        width: 1200,
+        height: 630,
+        alt: "Kronova: post-quantum secure agent commerce",
+      },
+    ],
+    creator: "@KronovaAI",
+    site: "@KronovaAI",
+  },
 }
 
 export default function AboutPage() {
@@ -37,9 +71,10 @@ export default function AboutPage() {
   return (
     <div className="container mx-auto px-4 py-16">
       <div className="text-center mb-16">
-        <h1 className="text-4xl font-bold mb-4">About Our Company</h1>
+        <h1 className="text-4xl font-bold mb-4">About Kronova</h1>
         <p className="text-xl text-gray-600 max-w-3xl mx-auto">
-          We&apos;re on a mission to revolutionize the industry with innovative AI-powered solutions.
+          We&apos;re building the trust layer for agent commerce: AI agents that negotiate, sign and settle payments,
+          secured for the post-quantum era.
         </p>
       </div>
 

@@ -5,7 +5,7 @@ import { createStablecoinManager } from "@/lib/blockchain/private-stablecoin"
 import { z } from "zod"
 
 const transferSchema = z.object({
-  amount: z.string(),
+  amount: z.string().regex(/^[1-9][0-9]*$/, "Amount must be a positive whole number"),
   targetAddress: z.string(),
 })
 
@@ -23,6 +23,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
     const supabase = await createServerSupabaseClient()
     const manager = createStablecoinManager(supabase)
+
+    const stablecoin = await manager.getStablecoin(stablecoinId)
+    if (!stablecoin || stablecoin.user_id !== auth.userId) {
+      return NextResponse.json({ success: false, error: "Access denied" }, { status: 403 })
+    }
 
     const result = await manager.transferTokens({
       stablecoinId,

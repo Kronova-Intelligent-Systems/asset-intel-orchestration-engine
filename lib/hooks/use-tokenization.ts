@@ -12,24 +12,20 @@ export function useTokenizeAsset() {
   return useMutation({
     mutationFn: async (params: {
       assetId: string
-      tokenType: "nft" | "coin"
-      tokenName: string
-      tokenSymbol?: string
-      tokenSupply?: number
-      fractionalize?: boolean
-      fractionCount?: number
+      userId: string
       walletAddress: string
+      enableFractionalization?: boolean
+      totalFractions?: number
+      pricePerFraction?: number
     }) => {
-      const result = await tokenizeAsset(
-        params.assetId,
-        params.tokenType,
-        params.tokenName,
-        params.tokenSymbol,
-        params.tokenSupply,
-        params.fractionalize,
-        params.fractionCount,
-        params.walletAddress,
-      )
+      const result = await tokenizeAsset({
+        assetId: params.assetId,
+        userId: params.userId,
+        walletAddress: params.walletAddress,
+        enableFractionalization: params.enableFractionalization ?? false,
+        totalFractions: params.totalFractions,
+        pricePerFraction: params.pricePerFraction,
+      })
 
       if (!result.success) {
         throw new Error(result.error || "Failed to tokenize asset")
@@ -54,17 +50,13 @@ export function useCreateBuyOffer() {
 
   return useMutation({
     mutationFn: async (params: {
-      tokenizedAssetId: string
-      quantity: number
-      pricePerToken: number
-      expiresIn?: number
+      poolId: string
+      fractionCount: number
+      offerPrice: number
+      userId: string
+      expiresAt?: string
     }) => {
-      const result = await createBuyOffer(
-        params.tokenizedAssetId,
-        params.quantity,
-        params.pricePerToken,
-        params.expiresIn,
-      )
+      const result = await createBuyOffer(params)
 
       if (!result.success) {
         throw new Error(result.error || "Failed to create buy offer")
@@ -88,8 +80,8 @@ export function useAcceptOffer() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: async (params: { offerId: string; walletAddress: string }) => {
-      const result = await acceptOffer(params.offerId, params.walletAddress)
+    mutationFn: async (params: { offerId: string; userId: string }) => {
+      const result = await acceptOffer(params)
 
       if (!result.success) {
         throw new Error(result.error || "Failed to accept offer")
@@ -115,8 +107,8 @@ export function useRejectOffer() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: async (offerId: string) => {
-      const result = await rejectOffer(offerId)
+    mutationFn: async (params: { offerId: string; userId: string }) => {
+      const result = await rejectOffer(params)
 
       if (!result.success) {
         throw new Error(result.error || "Failed to reject offer")

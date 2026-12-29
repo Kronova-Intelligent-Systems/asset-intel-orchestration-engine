@@ -1,6 +1,8 @@
 import { dataSkills } from "./data-skills"
 import { platformSkills } from "./platform-skills"
 import { deploymentSkills } from "./deployment-skills"
+import { crmSkills } from "./crm-skills"
+import { roiSkills } from "./roi-skills"
 import {
   SkillError,
   validateSkillInput,
@@ -12,8 +14,8 @@ import {
 
 export * from "./types"
 
-/** All 18 skills. */
-export const SKILLS: SkillDefinition[] = [...dataSkills, ...platformSkills, ...deploymentSkills]
+/** The 18 proprietary skills plus the CRM read skills and the ROI estimator. */
+export const SKILLS: SkillDefinition[] = [...dataSkills, ...platformSkills, ...deploymentSkills, ...crmSkills, ...roiSkills]
 
 const SKILL_INDEX = new Map(SKILLS.map((skill) => [skill.id, skill]))
 

@@ -1,6 +1,9 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
 import { ShipmentTrackingView } from "@/components/shipping/shipment-tracking-view"
+import { privatePageMetadata } from "@/lib/seo"
+
+export const metadata = privatePageMetadata("Track shipment")
 
 interface Props {
   params: Promise<{ id: string }>

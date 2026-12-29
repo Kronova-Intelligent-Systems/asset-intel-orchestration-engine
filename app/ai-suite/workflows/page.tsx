@@ -1,9 +1,12 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
 import { AIWorkflowsList } from "@/components/ai-suite/ai-workflows-list"
+import { ModelOpsPipeline } from "@/components/ai-suite/model-ops-pipeline"
+import { isModelOpsAdmin } from "@/lib/model-ops/db"
 import type { Metadata } from "next"
 
 export const dynamic = "force-dynamic"
+export const maxDuration = 300
 
 export const metadata: Metadata = {
   title: "AI Workflows - Kronova",
@@ -45,7 +48,8 @@ export default async function AIWorkflowsPage() {
 
     return (
       <div className="min-h-screen flex flex-col">
-        <main className="flex-1 container mx-auto py-8 px-4">
+        <main className="flex-1 container mx-auto py-8 px-4 space-y-6">
+          {isModelOpsAdmin(user.id) ? <ModelOpsPipeline /> : null}
           <AIWorkflowsList workflows={workflows || []} user={user} />
         </main>
       </div>
